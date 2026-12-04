@@ -18,16 +18,32 @@ interface Particle {
 
 export default function CosmicBackground() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const environmentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const environment = environmentRef.current;
+    if (!canvas || !environment) return;
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
-    let animationFrameId: number;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let prefersReducedMotion = motionPreference.matches;
+    let animationFrameId: number | null = null;
+    const pointerTarget = { x: 0, y: 0 };
+    const pointerCurrent = { x: 0, y: 0 };
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let pixelRatio = Math.max(1, window.devicePixelRatio || 1);
+    const resizeCanvas = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      pixelRatio = Math.max(1, window.devicePixelRatio || 1);
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    };
+    resizeCanvas();
 
     // Generate faint stardust particles
     const particleCount = Math.min(65, Math.floor((width * height) / 25000));
@@ -59,19 +75,55 @@ export default function CosmicBackground() {
       });
     }
 
-    const handleResize = () => {
-      if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+    let lastTime = performance.now();
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch" || !window.matchMedia("(pointer: fine)").matches) return;
+      pointerTarget.x = (event.clientX / window.innerWidth - 0.5) * 2;
+      pointerTarget.y = (event.clientY / window.innerHeight - 0.5) * 2;
+    };
+    const handlePointerLeave = () => {
+      pointerTarget.x = 0;
+      pointerTarget.y = 0;
     };
 
-    window.addEventListener("resize", handleResize, { passive: true });
-
-    let lastTime = performance.now();
+    let revealObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      revealObserver = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            entry.target.setAttribute("data-cosmic-reveal", "visible");
+            revealObserver?.unobserve(entry.target);
+          });
+        }, { rootMargin: "12% 0px" });
+    }
+    const observeSections = () => {
+      document.querySelectorAll<HTMLElement>("main section:not(#hero):not([data-cosmic-reveal])")
+        .forEach((section) => {
+          section.setAttribute("data-cosmic-reveal", "pending");
+          revealObserver?.observe(section);
+          if (!revealObserver) section.setAttribute("data-cosmic-reveal", "visible");
+        });
+      document.documentElement.classList.add("cosmic-reveal-ready");
+    };
+    const pageObserver = new MutationObserver(observeSections);
+    observeSections();
+    pageObserver.observe(document.body, { childList: true, subtree: true });
 
     const render = (time: number) => {
       const dt = Math.min((time - lastTime) / 1000, 0.1);
       lastTime = time;
+
+      if (!prefersReducedMotion) {
+        pointerCurrent.x += (pointerTarget.x - pointerCurrent.x) * 0.055;
+        pointerCurrent.y += (pointerTarget.y - pointerCurrent.y) * 0.055;
+        const pageRange = Math.max(1, document.documentElement.scrollHeight - height);
+        const scrollProgress = Math.max(0, Math.min(1, window.scrollY / pageRange));
+        environment.style.setProperty("--cosmic-back-x", `${(-pointerCurrent.x * 12).toFixed(2)}px`);
+        environment.style.setProperty("--cosmic-back-y", `${(-pointerCurrent.y * 8 - scrollProgress * 15).toFixed(2)}px`);
+        environment.style.setProperty("--cosmic-front-x", `${(pointerCurrent.x * 6).toFixed(2)}px`);
+        environment.style.setProperty("--cosmic-front-y", `${(pointerCurrent.y * 4 - scrollProgress * 8).toFixed(2)}px`);
+      }
 
       ctx.clearRect(0, 0, width, height);
 
@@ -95,21 +147,67 @@ export default function CosmicBackground() {
         ctx.fill();
       }
 
-      animationFrameId = requestAnimationFrame(render);
+      if (!prefersReducedMotion) animationFrameId = requestAnimationFrame(render);
     };
 
-    animationFrameId = requestAnimationFrame(render);
+    const handleResize = () => {
+      resizeCanvas();
+      if (prefersReducedMotion) render(performance.now());
+    };
+    const handleMotionChange = () => {
+      prefersReducedMotion = motionPreference.matches;
+      if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+      lastTime = performance.now();
+      if (prefersReducedMotion) {
+        pointerCurrent.x = 0;
+        pointerCurrent.y = 0;
+        pointerTarget.x = 0;
+        pointerTarget.y = 0;
+        environment.style.setProperty("--cosmic-back-x", "0px");
+        environment.style.setProperty("--cosmic-back-y", "0px");
+        environment.style.setProperty("--cosmic-front-x", "0px");
+        environment.style.setProperty("--cosmic-front-y", "0px");
+      }
+      if (prefersReducedMotion) render(lastTime);
+      else animationFrameId = requestAnimationFrame(render);
+    };
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      } else if (!prefersReducedMotion && animationFrameId === null) {
+        lastTime = performance.now();
+        animationFrameId = requestAnimationFrame(render);
+      } else if (prefersReducedMotion) {
+        render(performance.now());
+      }
+    };
+
+    window.addEventListener("resize", handleResize, { passive: true });
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    document.addEventListener("pointerleave", handlePointerLeave, { passive: true });
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    motionPreference.addEventListener("change", handleMotionChange);
+    if (prefersReducedMotion) render(lastTime);
+    else animationFrameId = requestAnimationFrame(render);
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
       window.removeEventListener("resize", handleResize);
+      window.removeEventListener("pointermove", handlePointerMove);
+      document.removeEventListener("pointerleave", handlePointerLeave);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      motionPreference.removeEventListener("change", handleMotionChange);
+      pageObserver.disconnect();
+      revealObserver?.disconnect();
     };
   }, []);
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#020306]">
+  <div ref={environmentRef} className="cosmic-environment fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#020306]" aria-hidden="true">
       {/* Cinematic Cosmic Image */}
-      <div className="absolute inset-0 select-none">
+      <div className="cosmic-environment-back absolute inset-0 select-none">
         <Image
           src="/images/cosmic-bg.jpg"
           alt="Cosmic Environment"
@@ -120,6 +218,8 @@ export default function CosmicBackground() {
           sizes="100vw"
         />
       </div>
+
+      <div className="cosmic-environment-front absolute inset-0" />
 
       {/* Atmospheric Vertical Energy Axis Line */}
       <div className="absolute left-1/2 top-0 bottom-0 -translate-x-1/2 w-[1px] cosmic-beam pointer-events-none">

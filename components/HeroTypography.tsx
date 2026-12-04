@@ -51,6 +51,11 @@ export default function HeroTypography() {
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+    if (prefersReducedMotion) {
+      isEnteringRef.current = false;
+      return;
+    }
+
     // Staggered entrance sequence
     const entranceTimer = setTimeout(() => {
       isEnteringRef.current = false;
@@ -141,7 +146,7 @@ export default function HeroTypography() {
     let animationFrameId: number;
 
     const loop = (timestamp: number) => {
-      if (isEnteringRef.current || prefersReducedMotion) {
+      if (isEnteringRef.current) {
         animationFrameId = requestAnimationFrame(loop);
         return;
       }
@@ -353,7 +358,7 @@ export default function HeroTypography() {
                   fontWeight: 100,
                   fontVariationSettings: "'wght' 100",
                 }}
-                className="relative z-10 inline-block font-display text-[clamp(7.5rem,22vw,19rem)] leading-[0.78] select-none will-change-transform text-center origin-center tracking-normal text-[#f4f7fb]"
+                className="hero-letter relative z-10 inline-block font-display text-[clamp(7.5rem,22vw,19rem)] leading-[0.78] select-none will-change-transform text-center origin-center tracking-normal text-[#f4f7fb]"
               >
                 {letter}
               </span>

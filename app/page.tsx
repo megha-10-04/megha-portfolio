@@ -1,10 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import CosmicBackground from "@/components/CosmicBackground";
+import RouteTransition from "@/components/RouteTransition";
 import HeroTypography from "@/components/HeroTypography";
 import WhoIsMegha from "@/components/WhoIsMegha";
 import ProjectUniverse from "@/components/ProjectUniverse";
+import SkillsConstellation from "@/components/SkillsConstellation";
+import AchievementsOrbit from "@/components/AchievementsOrbit";
+import MissionLog from "@/components/MissionLog";
+import LetsConnect from "@/components/LetsConnect";
+import Ending from "@/components/Ending";
 
 export default function Home() {
   const [mounted, setMounted] = useState(false);
@@ -19,19 +24,17 @@ export default function Home() {
   }, []);
 
   return (
-    <main className="relative w-full min-h-screen bg-[#020306] text-[#f2f4f8] select-none">
-      {/* 1. HERO VIEWPORT (Phase 1 & 2 Approved — 100% Intact) */}
+    <RouteTransition>
+    <main className="relative z-10 w-full min-h-screen bg-transparent text-[#f2f4f8]">
+      {/* 01. HERO VIEWPORT (Approved — 100% Intact & Preserved) */}
       <section id="hero" className="relative h-screen w-full overflow-hidden flex flex-col justify-between">
-        {/* Cinematic Cosmic Environment & Vertical Energy Axis */}
-        <CosmicBackground />
-
-        {/* Top Editorial Status Bar (fades in gracefully after letters settle) */}
+        {/* Top Editorial Status Bar */}
         <header
           style={{
             transition: "opacity 1000ms cubic-bezier(0.16, 1, 0.3, 1)",
             opacity: mounted ? 1 : 0,
           }}
-          className="relative z-20 w-full px-6 sm:px-10 md:px-14 pt-7 sm:pt-9 md:pt-11 flex items-center justify-between pointer-events-none"
+          className="hero-supporting-copy relative z-20 w-full px-6 sm:px-10 md:px-14 pt-7 sm:pt-9 md:pt-11 flex items-center justify-between pointer-events-none"
         >
           <div className="flex items-center gap-2.5">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#ff3333] shadow-[0_0_8px_#ff3333]" />
@@ -50,13 +53,13 @@ export default function Home() {
           <HeroTypography />
         </div>
 
-        {/* Bottom Editorial Information Bar (fades in gracefully after letters settle) */}
+        {/* Bottom Editorial Information Bar */}
         <footer
           style={{
             transition: "opacity 1000ms cubic-bezier(0.16, 1, 0.3, 1)",
             opacity: mounted ? 1 : 0,
           }}
-          className="relative z-20 w-full px-6 sm:px-10 md:px-14 pb-7 sm:pb-9 md:pb-11 flex items-end justify-between pointer-events-none"
+          className="hero-supporting-copy relative z-20 w-full px-6 sm:px-10 md:px-14 pb-7 sm:pb-9 md:pb-11 flex items-end justify-between pointer-events-none"
         >
           {/* Bottom Left: Role Description */}
           <div className="text-left">
@@ -88,11 +91,27 @@ export default function Home() {
         </footer>
       </section>
 
-      {/* 2. PHASE 3: WHO IS MEGHA */}
+      {/* 02. WHO IS MEGHA */}
       <WhoIsMegha />
 
-      {/* 3. PHASE 4: PROJECT UNIVERSE */}
+      {/* 03. PROJECT UNIVERSE */}
       <ProjectUniverse />
+
+      {/* 04. SKILLS CONSTELLATION */}
+      <SkillsConstellation />
+
+      {/* 05. ACHIEVEMENTS ORBIT */}
+      <AchievementsOrbit />
+
+      {/* 06. MISSION LOG */}
+      <MissionLog />
+
+      {/* 07. LET'S CONNECT */}
+      <LetsConnect />
+
+      {/* 08. ENDING */}
+      <Ending />
     </main>
+    </RouteTransition>
   );
 }

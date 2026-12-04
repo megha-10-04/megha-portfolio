@@ -1,14 +1,22 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Antonio, Big_Shoulders, Geist, Geist_Mono } from "next/font/google";
+import CosmicBackground from "@/components/CosmicBackground";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-sans",
+const bigShoulders = Big_Shoulders({
+  variable: "--font-big-shoulders",
   subsets: ["latin"],
 });
-
+const antonio = Antonio({
+  variable: "--font-antonio",
+  subsets: ["latin"],
+});
+const geist = Geist({
+  variable: "--font-geist",
+  subsets: ["latin"],
+});
 const geistMono = Geist_Mono({
-  variable: "--font-mono",
+  variable: "--font-geist-mono",
   subsets: ["latin"],
 });
 
@@ -25,17 +33,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
+      className={`${bigShoulders.variable} ${antonio.variable} ${geist.variable} ${geistMono.variable} h-full antialiased dark`}
     >
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Antonio:wght@100..700&family=Big+Shoulders+Display:wght@100..900&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="min-h-full bg-[#020306] text-[#f2f4f8] overflow-hidden select-none font-sans">
+      <body className="relative isolate min-h-full bg-[#020306] text-[#f2f4f8] overflow-x-clip font-sans">
+        <CosmicBackground />
         {children}
       </body>
     </html>

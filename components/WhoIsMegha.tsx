@@ -26,9 +26,21 @@ export default function WhoIsMegha() {
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
-    let animationFrameId: number;
-    let width = (canvas.width = canvas.parentElement?.clientWidth || window.innerWidth);
-    let height = (canvas.height = canvas.parentElement?.clientHeight || window.innerHeight * 2);
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let prefersReducedMotion = motionPreference.matches;
+    let animationFrameId: number | null = null;
+    let width = canvas.parentElement?.clientWidth || window.innerWidth;
+    let height = canvas.parentElement?.clientHeight || window.innerHeight * 2;
+    let pixelRatio = Math.max(1, window.devicePixelRatio || 1);
+    const resizeCanvas = () => {
+      width = canvas.parentElement?.clientWidth || window.innerWidth;
+      height = canvas.parentElement?.clientHeight || window.innerHeight * 2;
+      pixelRatio = Math.max(1, window.devicePixelRatio || 1);
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    };
+    resizeCanvas();
 
     const particleCount = Math.min(75, Math.floor((width * height) / 28000));
     const particles: Particle[] = [];
@@ -59,13 +71,6 @@ export default function WhoIsMegha() {
       });
     }
 
-    const handleResize = () => {
-      if (!canvas || !canvas.parentElement) return;
-      width = canvas.width = canvas.parentElement.clientWidth;
-      height = canvas.height = canvas.parentElement.clientHeight;
-    };
-
-    window.addEventListener("resize", handleResize, { passive: true });
     let lastTime = performance.now();
 
     const render = (time: number) => {
@@ -94,14 +99,31 @@ export default function WhoIsMegha() {
         ctx.fill();
       }
 
-      animationFrameId = requestAnimationFrame(render);
+      if (!prefersReducedMotion) animationFrameId = requestAnimationFrame(render);
     };
 
-    animationFrameId = requestAnimationFrame(render);
+    const handleResize = () => {
+      resizeCanvas();
+      if (prefersReducedMotion) render(performance.now());
+    };
+    const handleMotionChange = () => {
+      prefersReducedMotion = motionPreference.matches;
+      if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+      lastTime = performance.now();
+      if (prefersReducedMotion) render(lastTime);
+      else animationFrameId = requestAnimationFrame(render);
+    };
+
+    window.addEventListener("resize", handleResize, { passive: true });
+    motionPreference.addEventListener("change", handleMotionChange);
+    if (prefersReducedMotion) render(lastTime);
+    else animationFrameId = requestAnimationFrame(render);
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
       window.removeEventListener("resize", handleResize);
+      motionPreference.removeEventListener("change", handleMotionChange);
     };
   }, []);
 
@@ -113,7 +135,7 @@ export default function WhoIsMegha() {
       status: "Origin",
       headline: "[THE GENESIS]",
       description:
-        "Unraveling how digital systems, visual interfaces, and machine interactions behave beneath the surface.",
+        "[CONTENT PLACEHOLDER: Megha's origins, foundational curiosity, and early sparks of exploration.]",
     },
     {
       step: "02",
@@ -122,7 +144,7 @@ export default function WhoIsMegha() {
       status: "Craft",
       headline: "[CODE & ARCHITECTURE]",
       description:
-        "Translating curiosity into resilient systems, shipping full-stack products, and mastering software craft.",
+        "[CONTENT PLACEHOLDER: Progression into software architecture, full-stack craft, and disciplined building.]",
     },
     {
       step: "03",
@@ -131,7 +153,7 @@ export default function WhoIsMegha() {
       status: "Frontier",
       headline: "[AI & NEW PARADIGMS]",
       description:
-        "Venturing across multimodal intelligence, computer vision, and experimental interaction models.",
+        "[CONTENT PLACEHOLDER: Venturing into AI frontiers, experimental models, and interactive paradigms.]",
     },
     {
       step: "04",
@@ -140,7 +162,7 @@ export default function WhoIsMegha() {
       status: "Current",
       headline: "[CREATIVE TECHNOLOGIST]",
       description:
-        "Operating at the intersection of engineering and design — building quiet, intelligent, human-centric software.",
+        "[CONTENT PLACEHOLDER: Current focus as a creative technologist building deliberate, human-centric software.]",
     },
     {
       step: "05",
@@ -149,14 +171,14 @@ export default function WhoIsMegha() {
       status: "Horizon",
       headline: "[UNCHARTED TERRITORY]",
       description:
-        "Pioneering autonomous agent workflows, spatial computing, and expanding what people can create with machines.",
+        "[CONTENT PLACEHOLDER: Future horizons, spatial computing, and autonomous intelligent systems.]",
     },
   ];
 
   return (
     <section
       id="who-is-megha"
-      className="relative w-full bg-[#020306] text-[#f2f4f8] py-28 md:py-36 px-6 sm:px-10 md:px-16 lg:px-24 overflow-hidden select-none"
+      className="relative w-full bg-[#020306]/72 text-[#f2f4f8] py-28 md:py-36 px-6 sm:px-10 md:px-16 lg:px-24 overflow-hidden"
     >
       {/* 1. CONTINUOUS COSMIC ENVIRONMENT & VERTICAL ENERGY SPINE */}
       <div className="absolute inset-0 pointer-events-none select-none z-0 overflow-hidden">
@@ -182,14 +204,9 @@ export default function WhoIsMegha() {
           className="absolute inset-0 w-full h-full pointer-events-none"
         />
 
-        {/* CONTINUOUS VERTICAL ENERGY BEAM SPINE */}
-        {/* Travels straight through the entire section, anchoring the composition & journey timeline */}
         <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 pointer-events-none z-0">
-          {/* Core Hairline Beam */}
           <div className="w-[1px] h-full bg-gradient-to-b from-cyan-300/50 via-cyan-400/20 to-cyan-300/40" />
-          {/* Soft Glow */}
           <div className="absolute inset-0 -left-[1px] w-[3px] blur-[3px] bg-gradient-to-b from-cyan-400/35 via-cyan-400/15 to-cyan-400/25" />
-          {/* Diffuse Atmospheric Halo */}
           <div className="absolute inset-0 -left-[16px] w-[32px] blur-[18px] bg-gradient-to-b from-cyan-500/15 via-blue-500/08 to-cyan-500/12" />
         </div>
       </div>
@@ -200,7 +217,7 @@ export default function WhoIsMegha() {
           {/* Section Indexer */}
           <div className="flex items-center justify-between font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.3em] text-white/40 pb-4 border-b border-white/10">
             <div className="flex items-center gap-3">
-              <span className="text-cyan-400/90 font-mono">01</span>
+              <span className="text-cyan-400/90 font-mono">02</span>
               <span className="text-white/20">/</span>
               <span>IDENTITY & PHILOSOPHY</span>
             </div>
@@ -249,23 +266,23 @@ export default function WhoIsMegha() {
                 </div>
 
                 <p className="font-mono text-xs sm:text-sm tracking-[0.22em] text-white/95 uppercase font-medium">
-                  [GENUINE PHOTOGRAPH PLACEHOLDER]
+                  [PHOTO PLACEHOLDER]
                 </p>
-                <p className="text-[11px] text-white/40 tracking-wide mt-2.5 max-w-xs leading-relaxed font-light">
-                  A high-resolution, genuine editorial portrait or creative visual of Megha will be placed here.
+                <p className="text-[11px] text-white/60 tracking-wide mt-2.5 max-w-xs leading-relaxed font-light">
+                  [PHOTO PLACEHOLDER: Genuine editorial portrait or creative visual of Megha]
                 </p>
               </div>
 
               {/* Bottom metadata inside frame */}
               <div className="flex items-center justify-between text-[9px] font-mono tracking-[0.22em] text-white/30 uppercase pt-4 border-t border-white/10">
                 <span>FIG. 01</span>
-                <span>[PHOTOGRAPH ASSET PENDING]</span>
+                <span>[PHOTO PLACEHOLDER]</span>
               </div>
             </div>
 
-            {/* Single quiet one-line human caption beneath portrait (Replaces rigid metadata grid) */}
+            {/* Single quiet one-line human caption beneath portrait */}
             <p className="mt-4 font-mono text-[10px] text-white/35 uppercase tracking-[0.24em] text-center">
-              FIG. 01 &mdash; MEGHA &bull; CREATIVE TECHNOLOGIST &bull; [LOCATION PENDING]
+              FIG. 01 &mdash; MEGHA &bull; [BIO PLACEHOLDER]
             </p>
           </div>
 
@@ -274,17 +291,17 @@ export default function WhoIsMegha() {
             {/* Opening Philosophy Statement — Noticeably Bright Focal Point */}
             <div className="relative pl-6 sm:pl-8 border-l-2 border-cyan-400/60 lg:ml-4">
               <span className="font-mono text-[10px] tracking-[0.32em] uppercase text-cyan-400/90 block mb-3">
-                Core Philosophy
+                [BIO PLACEHOLDER]
               </span>
               <p className="text-xl sm:text-2xl md:text-[1.85rem] font-light text-white/95 leading-snug tracking-tight">
-                &ldquo;[PERSONAL STATEMENT / PHILOSOPHY PLACEHOLDER &mdash; e.g. Building at the intersection of creative intuition and computational depth. Crafting software and spatial experiences that feel quiet, deliberate, and deeply human.]&rdquo;
+                &ldquo;[BIO PLACEHOLDER: Core philosophy, personal vision, and engineering approach.]&rdquo;
               </p>
             </div>
 
             {/* Story Paragraphs — Sitting directly on the cosmic background with generous space (No Boxes) */}
-            <div className="mt-12 sm:mt-16 space-y-9 text-sm sm:text-[15px] leading-relaxed text-white/50 font-sans font-light tracking-wide max-w-xl lg:ml-12">
+            <div className="mt-12 sm:mt-16 space-y-9 text-sm sm:text-[15px] leading-relaxed text-white/75 font-sans font-normal tracking-wide max-w-xl lg:ml-12">
               <div>
-                <span className="font-mono text-[9px] tracking-[0.28em] text-white/30 uppercase block mb-3">
+                <span className="font-mono text-[9px] tracking-[0.28em] text-white/50 uppercase block mb-3">
                   [STORY 01 &bull; ORIGIN & INTRODUCTION]
                 </span>
                 <p className="leading-relaxed">
@@ -293,7 +310,7 @@ export default function WhoIsMegha() {
               </div>
 
               <div>
-                <span className="font-mono text-[9px] tracking-[0.28em] text-white/30 uppercase block mb-3">
+                <span className="font-mono text-[9px] tracking-[0.28em] text-white/50 uppercase block mb-3">
                   [STORY 02 &bull; PERSPECTIVE & CRAFT]
                 </span>
                 <p className="leading-relaxed">
@@ -304,7 +321,7 @@ export default function WhoIsMegha() {
           </div>
         </div>
 
-        {/* 4. REWORKED NON-LINEAR JOURNEY PATH ALONG THE COSMIC BEAM */}
+        {/* 4. REWORKED NON-LINEAR JOURNEY PATH */}
         <div className="mt-32 md:mt-44 relative">
           {/* Track Header */}
           <div className="text-center max-w-xl mx-auto mb-16 md:mb-24">
@@ -322,9 +339,12 @@ export default function WhoIsMegha() {
             </p>
           </div>
 
-          {/* Staggered Vertical Path Along the Central Cosmic Spine */}
+          {/* Staggered Vertical Path */}
           <div className="relative w-full max-w-4xl mx-auto flex flex-col gap-12 sm:gap-16 md:gap-20">
-            {journeyMilestones.map((m, idx) => {
+            {/* Barely visible 1px hairline anchoring journey cards (under 10% opacity, zero glow) */}
+            <div className="absolute left-1/2 -translate-x-1/2 top-4 bottom-4 w-[1px] bg-white/[0.08] pointer-events-none hidden md:block" />
+
+            {journeyMilestones.map((m) => {
               const isCurrent = m.label === "NOW";
               const isLeft = m.side === "left";
 
@@ -337,12 +357,12 @@ export default function WhoIsMegha() {
                       : "md:justify-end"
                   }`}
                 >
-                  {/* Center Node on the Cosmic Spine */}
+                  {/* Center Node on the Subtle Hairline */}
                   <div className="hidden md:flex absolute left-1/2 -translate-x-1/2 items-center justify-center z-20">
                     <div
                       className={`rounded-full transition-all duration-500 ${
                         isCurrent
-                          ? "w-3.5 h-3.5 bg-cyan-300 shadow-[0_0_15px_#22d3ee] border-2 border-cyan-400"
+                          ? "w-2.5 h-2.5 bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.5)] border border-cyan-400"
                           : "w-2 h-2 bg-white/40 border border-white/20"
                       }`}
                     />
@@ -350,8 +370,8 @@ export default function WhoIsMegha() {
                     <div
                       className={`absolute top-1/2 -translate-y-1/2 h-[1px] ${
                         isLeft
-                          ? "right-full w-8 bg-gradient-to-l from-cyan-400/30 to-transparent"
-                          : "left-full w-8 bg-gradient-to-r from-cyan-400/30 to-transparent"
+                          ? "right-full w-8 bg-gradient-to-l from-white/20 to-transparent"
+                          : "left-full w-8 bg-gradient-to-r from-white/20 to-transparent"
                       }`}
                     />
                   </div>
@@ -384,7 +404,7 @@ export default function WhoIsMegha() {
                         className={`font-mono text-[8px] uppercase tracking-[0.25em] ${
                           isCurrent
                             ? "text-cyan-300 font-medium"
-                            : "text-white/30"
+                            : "text-white/45"
                         }`}
                       >
                         {m.status}
@@ -400,13 +420,13 @@ export default function WhoIsMegha() {
                       >
                         {m.label}
                       </h4>
-                      <span className="font-mono text-[8px] sm:text-[9px] tracking-[0.2em] text-white/35 uppercase block mt-0.5">
+                      <span className="font-mono text-[8px] sm:text-[9px] tracking-[0.2em] text-white/50 uppercase block mt-0.5">
                         {m.headline}
                       </span>
                     </div>
 
                     {/* Short evocative one-line copy */}
-                    <p className="text-xs leading-relaxed text-white/45 font-light mt-3 border-t border-white/5 pt-2.5">
+                    <p className="text-xs leading-relaxed text-white/70 font-normal mt-3 border-t border-white/10 pt-2.5">
                       {m.description}
                     </p>
                   </div>
@@ -419,13 +439,13 @@ export default function WhoIsMegha() {
         {/* 5. CLOSING STATEMENT MOMENT — Emotional handoff to Project Universe */}
         <div className="relative z-10 mt-36 md:mt-48 mb-16 md:mb-24 text-center max-w-3xl mx-auto px-4">
           <span className="font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.34em] text-white/30 block mb-6">
-            [PHILOSOPHICAL ANCHOR]
+            [CLOSING STATEMENT PLACEHOLDER]
           </span>
           <p
             style={{ fontWeight: 200 }}
             className="font-display text-2xl sm:text-3xl md:text-[2.25rem] lg:text-[2.65rem] leading-[1.32] tracking-[0.06em] text-white/90"
           >
-            &ldquo;I&rsquo;m not trying to have everything figured out yet. I&rsquo;m trying to see how far I can take an idea.&rdquo;
+            &ldquo;[CONTENT PLACEHOLDER: Closing statement or philosophical anchor transition into Project Universe]&rdquo;
           </p>
         </div>
       </div>
