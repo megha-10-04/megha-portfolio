@@ -1,18 +1,19 @@
-@import url('https://fonts.googleapis.com/css2?family=Antonio:wght@100..700&family=Big+Shoulders+Display:wght@100..900&display=swap');
 @import "tailwindcss";
 
 :root {
-  --background: #030407;
+  --background: #020306;
   --foreground: #f2f4f8;
-  --font-display: 'Big Shoulders Display', 'Antonio', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display-family: var(--font-big-shoulders, 'Big Shoulders Display'), var(--font-antonio, 'Antonio'), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans-family: var(--font-geist, 'Geist'), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono-family: var(--font-geist-mono, 'Geist Mono'), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-display: var(--font-display);
-  --font-mono: var(--font-geist-mono);
-  --font-sans: var(--font-geist-sans);
+  --font-display: var(--font-display-family);
+  --font-mono: var(--font-mono-family);
+  --font-sans: var(--font-sans-family);
 }
 
 * {
@@ -20,24 +21,79 @@
 }
 
 html {
-  background-color: #030407;
+  background-color: #020306;
   color: #f2f4f8;
   width: 100%;
   min-height: 100%;
-  overflow-x: hidden;
-  overflow-y: auto;
   scroll-behavior: smooth;
-  user-select: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  background-color: #030407;
+  background-color: #020306;
   color: #f2f4f8;
   width: 100%;
   min-height: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+.cosmic-environment-back,
+.cosmic-environment-front {
+  will-change: transform;
+}
+
+.cosmic-environment-back {
+  transform: translate3d(var(--cosmic-back-x, 0px), var(--cosmic-back-y, 0px), 0) scale(1.05);
+}
+
+.cosmic-environment-front {
+  transform: translate3d(var(--cosmic-front-x, 0px), var(--cosmic-front-y, 0px), 0);
+  background:
+    radial-gradient(ellipse at 22% 30%, rgba(33, 87, 133, 0.08), transparent 45%),
+    radial-gradient(ellipse at 78% 68%, rgba(130, 102, 67, 0.055), transparent 43%);
+}
+
+.cosmic-reveal-ready [data-cosmic-reveal="pending"] {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+}
+
+.cosmic-reveal-ready [data-cosmic-reveal="visible"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 720ms cubic-bezier(0.16, 1, 0.3, 1), transform 720ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cosmic-reveal-ready [data-cosmic-reveal="pending"],
+  .cosmic-reveal-ready [data-cosmic-reveal="visible"] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+::view-transition-old(.cosmic-route-exit) {
+  animation: cosmic-route-out 150ms ease-in both;
+}
+
+::view-transition-new(.cosmic-route-enter) {
+  animation: cosmic-route-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+::view-transition {
+  background: #020306;
+  pointer-events: none;
+}
+
+@keyframes cosmic-route-out {
+  to { opacity: 0; filter: blur(3px); transform: translateY(-8px); }
+}
+
+@keyframes cosmic-route-in {
+  from { opacity: 0; filter: blur(4px); transform: translateY(12px); }
+  to { opacity: 1; filter: blur(0); transform: translateY(0); }
 }
 
 /* Vertical cosmic axis pulse */
@@ -82,3 +138,52 @@ body {
   animation: scrollTick 2.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-very-slow {
+  animation: spinSlow 45s linear infinite;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .hero-supporting-copy {
+    opacity: 1 !important;
+    transition: none !important;
+  }
+
+  .hero-letter {
+    opacity: 0.8 !important;
+  }
+
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+
+  .cosmic-environment-back,
+  .cosmic-environment-front {
+    transform: none !important;
+    transition: none !important;
+    will-change: auto;
+  }
+}
