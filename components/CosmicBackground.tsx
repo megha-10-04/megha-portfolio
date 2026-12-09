@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Image from "next/image";
+import { EmberCursor } from "@/lib/ember-cursor";
 
 interface Particle {
   x: number;
@@ -19,6 +20,7 @@ interface Particle {
 export default function CosmicBackground() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const environmentRef = useRef<HTMLDivElement | null>(null);
+  const cursorRingRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -28,8 +30,12 @@ export default function CosmicBackground() {
     if (!ctx) return;
 
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const finePointerPreference = window.matchMedia("(any-pointer: fine)");
     let prefersReducedMotion = motionPreference.matches;
+    let hasFinePointer = finePointerPreference.matches;
     let animationFrameId: number | null = null;
+    const emberCursor = new EmberCursor();
+    let mousePosition: { x: number; y: number } | null = null;
     const pointerTarget = { x: 0, y: 0 };
     const pointerCurrent = { x: 0, y: 0 };
     let width = window.innerWidth;
@@ -77,14 +83,38 @@ export default function CosmicBackground() {
 
     let lastTime = performance.now();
 
+    const positionCursorRing = (x: number, y: number, visible: boolean) => {
+      const ring = cursorRingRef.current;
+      if (!ring) return;
+      ring.style.transform = `translate3d(${(x - 10).toFixed(1)}px, ${(y - 10).toFixed(1)}px, 0)`;
+      ring.style.opacity = visible ? "1" : "0";
+    };
+
     const handlePointerMove = (event: PointerEvent) => {
-      if (event.pointerType === "touch" || !window.matchMedia("(pointer: fine)").matches) return;
+      if (event.pointerType !== "mouse" || !hasFinePointer) {
+        emberCursor.reset();
+        mousePosition = null;
+        positionCursorRing(0, 0, false);
+        return;
+      }
+
+      mousePosition = { x: event.clientX, y: event.clientY };
+      if (prefersReducedMotion) {
+        emberCursor.reset();
+        positionCursorRing(event.clientX, event.clientY, true);
+        return;
+      }
+
+      emberCursor.setPointer(event.clientX, event.clientY);
       pointerTarget.x = (event.clientX / window.innerWidth - 0.5) * 2;
       pointerTarget.y = (event.clientY / window.innerHeight - 0.5) * 2;
     };
     const handlePointerLeave = () => {
       pointerTarget.x = 0;
       pointerTarget.y = 0;
+      emberCursor.leave();
+      mousePosition = null;
+      positionCursorRing(0, 0, false);
     };
 
     let revealObserver: IntersectionObserver | null = null;
@@ -147,6 +177,16 @@ export default function CosmicBackground() {
         ctx.fill();
       }
 
+      if (hasFinePointer && !prefersReducedMotion) {
+        emberCursor.draw(ctx, time, dt);
+        const cursor = emberCursor.getCursorPosition();
+        positionCursorRing(cursor.x, cursor.y, cursor.visible);
+      } else if (prefersReducedMotion && hasFinePointer && mousePosition) {
+        positionCursorRing(mousePosition.x, mousePosition.y, true);
+      } else {
+        positionCursorRing(0, 0, false);
+      }
+
       if (!prefersReducedMotion) animationFrameId = requestAnimationFrame(render);
     };
 
@@ -156,9 +196,18 @@ export default function CosmicBackground() {
     };
     const handleMotionChange = () => {
       prefersReducedMotion = motionPreference.matches;
+      hasFinePointer = finePointerPreference.matches;
       if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
       animationFrameId = null;
       lastTime = performance.now();
+      if (prefersReducedMotion) emberCursor.reset();
+      if (!hasFinePointer) {
+        emberCursor.reset();
+        mousePosition = null;
+        positionCursorRing(0, 0, false);
+      } else if (prefersReducedMotion && mousePosition) {
+        positionCursorRing(mousePosition.x, mousePosition.y, true);
+      }
       if (prefersReducedMotion) {
         pointerCurrent.x = 0;
         pointerCurrent.y = 0;
@@ -171,6 +220,14 @@ export default function CosmicBackground() {
       }
       if (prefersReducedMotion) render(lastTime);
       else animationFrameId = requestAnimationFrame(render);
+    };
+    const handlePointerCapabilityChange = () => {
+      hasFinePointer = finePointerPreference.matches;
+      if (!hasFinePointer) {
+        emberCursor.reset();
+        mousePosition = null;
+        positionCursorRing(0, 0, false);
+      }
     };
     const handleVisibilityChange = () => {
       if (document.hidden) {
@@ -189,6 +246,7 @@ export default function CosmicBackground() {
     document.addEventListener("pointerleave", handlePointerLeave, { passive: true });
     document.addEventListener("visibilitychange", handleVisibilityChange);
     motionPreference.addEventListener("change", handleMotionChange);
+    finePointerPreference.addEventListener("change", handlePointerCapabilityChange);
     if (prefersReducedMotion) render(lastTime);
     else animationFrameId = requestAnimationFrame(render);
 
@@ -199,13 +257,15 @@ export default function CosmicBackground() {
       document.removeEventListener("pointerleave", handlePointerLeave);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       motionPreference.removeEventListener("change", handleMotionChange);
+      finePointerPreference.removeEventListener("change", handlePointerCapabilityChange);
       pageObserver.disconnect();
       revealObserver?.disconnect();
     };
   }, []);
 
   return (
-  <div ref={environmentRef} className="cosmic-environment fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#020306]" aria-hidden="true">
+    <>
+      <div ref={environmentRef} className="cosmic-environment fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#020306]" aria-hidden="true">
       {/* Cinematic Cosmic Image */}
       <div className="cosmic-environment-back absolute inset-0 select-none">
         <Image
@@ -241,6 +301,15 @@ export default function CosmicBackground() {
         ref={canvasRef}
         className="absolute inset-0 w-full h-full opacity-60 mix-blend-screen pointer-events-none"
       />
-    </div>
+      </div>
+      <div className="fixed inset-0 z-[45] pointer-events-none select-none" aria-hidden="true">
+        <div
+          ref={cursorRingRef}
+          className="absolute left-0 top-0 h-5 w-5 rounded-full border border-[#0EA5E9]/70 bg-[#0EA5E9]/[0.025] shadow-[0_0_5px_rgba(14,165,233,0.28),0_0_18px_rgba(37,99,235,0.11),inset_0_0_5px_rgba(56,189,248,0.08)] opacity-0 transition-opacity duration-150"
+        >
+          <span className="absolute left-[35%] top-[75%] h-[7px] w-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#38BDF8] shadow-[0_0_6px_2px_rgba(56,189,248,0.72),0_0_14px_5px_rgba(14,165,233,0.3)]" />
+        </div>
+      </div>
+    </>
   );
 }
