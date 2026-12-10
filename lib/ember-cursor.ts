@@ -24,14 +24,14 @@ export interface CursorPosition {
 }
 
 const TRAIL_LENGTH = 17;
-const MAX_EMBERS = 12;
+const MAX_EMBERS = 8;
 const EMBER_LIFETIME = 560;
 const TRAIL_STRANDS = [
-  { spread: -7, phase: 0.2, width: 0.8, blur: 5, head: "rgba(37, 99, 235, 0.42)", mid: "rgba(37, 99, 235, 0.2)" },
-  { spread: -3.5, phase: 1.1, width: 0.95, blur: 6, head: "rgba(14, 165, 233, 0.62)", mid: "rgba(56, 189, 248, 0.3)" },
-  { spread: 0, phase: 2.3, width: 1.3, blur: 7, head: "rgba(186, 230, 253, 0.82)", mid: "rgba(56, 189, 248, 0.4)" },
-  { spread: 3.5, phase: 3.6, width: 0.95, blur: 6, head: "rgba(56, 189, 248, 0.58)", mid: "rgba(14, 165, 233, 0.28)" },
-  { spread: 7, phase: 4.7, width: 0.8, blur: 5, head: "rgba(37, 99, 235, 0.4)", mid: "rgba(14, 165, 233, 0.18)" },
+  { spread: -7, phase: 0.2, width: 0.78, blur: 4, head: "rgba(37, 99, 235, 0.72)", mid: "rgba(37, 99, 235, 0.38)" },
+  { spread: -3.5, phase: 1.1, width: 0.92, blur: 4.5, head: "rgba(14, 165, 233, 0.88)", mid: "rgba(56, 189, 248, 0.54)" },
+  { spread: 0, phase: 2.3, width: 1.08, blur: 5, head: "rgba(186, 230, 253, 1)", mid: "rgba(56, 189, 248, 0.68)" },
+  { spread: 3.5, phase: 3.6, width: 0.92, blur: 4.5, head: "rgba(56, 189, 248, 0.86)", mid: "rgba(14, 165, 233, 0.5)" },
+  { spread: 7, phase: 4.7, width: 0.78, blur: 4, head: "rgba(37, 99, 235, 0.7)", mid: "rgba(14, 165, 233, 0.36)" },
 ];
 
 export class EmberCursor {
@@ -81,7 +81,7 @@ export class EmberCursor {
 
     const dt = Math.min(deltaSeconds * 60, 3);
     if (this.active) {
-      this.trailOpacity += (1 - this.trailOpacity) * 0.18;
+      this.trailOpacity += (1 - this.trailOpacity) * 0.24;
       this.head.x += (this.target.x - this.head.x) * 0.28;
       this.head.y += (this.target.y - this.head.y) * 0.28;
 
@@ -99,13 +99,13 @@ export class EmberCursor {
         this.head.x - this.lastSpawnPoint.x,
         this.head.y - this.lastSpawnPoint.y,
       );
-      if (travel > 14 && now - this.lastSpawnAt > 24) {
+      if (travel > 20 && now - this.lastSpawnAt > 34) {
         this.spawnEmber(now);
         this.lastSpawnPoint = { ...this.head };
         this.lastSpawnAt = now;
       }
     } else {
-      this.trailOpacity *= Math.pow(0.86, dt);
+      this.trailOpacity *= Math.pow(0.94, dt);
       if (this.trailOpacity < 0.008 && this.embers.length === 0) {
         this.initialized = false;
         this.trail = [];
@@ -121,16 +121,16 @@ export class EmberCursor {
     if (this.embers.length >= MAX_EMBERS) this.embers.shift();
 
     const angle = Math.random() * Math.PI * 2;
-    const speed = 0.08 + Math.random() * 0.34;
+    const speed = 0.06 + Math.random() * 0.24;
     this.embers.push({
       x: this.head.x + (Math.random() - 0.5) * 8,
       y: this.head.y + (Math.random() - 0.5) * 8,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed - 0.16,
-      radius: 1.4 + Math.random() * 1.8,
+      radius: 0.7 + Math.random() * 0.9,
       bornAt: now,
       lifetime: EMBER_LIFETIME * (0.65 + Math.random() * 0.55),
-      hue: Math.random() < 0.7 ? 199 : 215,
+      hue: Math.random() < 0.7 ? 198 : 212,
     });
   }
 
@@ -155,16 +155,20 @@ export class EmberCursor {
         const length = Math.hypot(tangentX, tangentY) || 1;
         const normalX = -tangentY / length;
         const normalY = tangentX / length;
-        const tail = 1 - index / (points.length - 1);
-        const orbitalRipple = Math.sin(index * 0.58 - now * 0.004 + strand.phase) * 2.2 * tail;
-        const offset = strand.spread * tail + orbitalRipple;
+        const progress = index / (points.length - 1);
+        const envelope = Math.sin(progress * Math.PI);
+        const ripple = Math.sin(index * 0.72 - now * 0.004 + strand.phase) * 6.5;
+        const drift = Math.sin(index * 0.34 + now * 0.002 + strand.phase * 1.7) * 2.2;
+        const offset = (strand.spread + ripple + drift) * envelope;
         path[index].x = point.x + normalX * offset;
         path[index].y = point.y + normalY * offset;
       }
 
       const gradient = ctx.createLinearGradient(path[0].x, path[0].y, path[path.length - 1].x, path[path.length - 1].y);
       gradient.addColorStop(0, strand.head);
-      gradient.addColorStop(0.42, strand.mid);
+      gradient.addColorStop(0.18, strand.head);
+      gradient.addColorStop(0.62, strand.mid);
+      gradient.addColorStop(0.9, "rgba(37, 99, 235, 0.12)");
       gradient.addColorStop(1, "rgba(37, 99, 235, 0)");
 
       ctx.beginPath();
@@ -179,10 +183,21 @@ export class EmberCursor {
           (current.y + next.y) * 0.5,
         );
       }
+      ctx.lineTo(path[path.length - 1].x, path[path.length - 1].y);
       ctx.strokeStyle = gradient;
+
+      // A broad, low-opacity pass gives each ribbon an airy halo.
+      ctx.globalAlpha = this.trailOpacity * 0.22;
+      ctx.lineWidth = strand.width * 3.5;
+      ctx.shadowColor = strand.head;
+      ctx.shadowBlur = strand.blur * 2;
+      ctx.stroke();
+
+      // Keep a separate narrow stroke as the crisp luminous core.
+      ctx.globalAlpha = this.trailOpacity;
       ctx.lineWidth = strand.width;
       ctx.shadowColor = strand.mid;
-      ctx.shadowBlur = strand.blur;
+      ctx.shadowBlur = Math.min(strand.blur, 3);
       ctx.stroke();
     }
 
@@ -204,7 +219,7 @@ export class EmberCursor {
       ember.vx *= 0.985;
       ember.vy = ember.vy * 0.985 - 0.004 * dt;
 
-      const alpha = (1 - progress) * 0.24;
+      const alpha = (1 - progress) * 0.18;
       const radius = ember.radius * (0.8 + progress * 0.7);
       const gradient = ctx.createRadialGradient(ember.x, ember.y, 0, ember.x, ember.y, radius);
       gradient.addColorStop(0, `hsla(${ember.hue}, 100%, 82%, ${alpha})`);
