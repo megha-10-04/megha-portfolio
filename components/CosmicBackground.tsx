@@ -118,27 +118,56 @@ export default function CosmicBackground() {
     };
 
     let revealObserver: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver !== "undefined") {
-      revealObserver = new IntersectionObserver((entries) => {
+    let revealCheckFrame: number | null = null;
+    const revealSection = (section: Element) => {
+      section.setAttribute("data-cosmic-reveal", "visible");
+      revealObserver?.unobserve(section);
+    };
+    const checkVisibleSections = () => {
+      revealCheckFrame = null;
+      const margin = window.innerHeight * 0.12;
+      document.querySelectorAll<HTMLElement>('main section[data-cosmic-reveal="pending"]')
+        .forEach((section) => {
+          const bounds = section.getBoundingClientRect();
+          if (bounds.top <= window.innerHeight + margin && bounds.bottom >= -margin) {
+            revealSection(section);
+          }
+        });
+    };
+    const scheduleVisibleSectionCheck = () => {
+      if (revealCheckFrame !== null) return;
+      revealCheckFrame = requestAnimationFrame(checkVisibleSections);
+    };
+    try {
+      if (typeof window.IntersectionObserver === "function") {
+        revealObserver = new window.IntersectionObserver((entries) => {
           entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            entry.target.setAttribute("data-cosmic-reveal", "visible");
-            revealObserver?.unobserve(entry.target);
+            if (entry.isIntersecting) revealSection(entry.target);
           });
         }, { rootMargin: "12% 0px" });
+      }
+    } catch {
+      // The viewport check below remains available if observer setup fails.
+      revealObserver = null;
     }
     const observeSections = () => {
       document.querySelectorAll<HTMLElement>("main section:not(#hero):not([data-cosmic-reveal])")
         .forEach((section) => {
           section.setAttribute("data-cosmic-reveal", "pending");
-          revealObserver?.observe(section);
-          if (!revealObserver) section.setAttribute("data-cosmic-reveal", "visible");
+          try {
+            revealObserver?.observe(section);
+          } catch {
+            revealObserver = null;
+          }
         });
       document.documentElement.classList.add("cosmic-reveal-ready");
+      scheduleVisibleSectionCheck();
     };
     const pageObserver = new MutationObserver(observeSections);
     observeSections();
     pageObserver.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("scroll", scheduleVisibleSectionCheck, { passive: true });
+    window.addEventListener("resize", scheduleVisibleSectionCheck, { passive: true });
 
     const render = (time: number) => {
       const dt = Math.min((time - lastTime) / 1000, 0.1);
@@ -258,6 +287,9 @@ export default function CosmicBackground() {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       motionPreference.removeEventListener("change", handleMotionChange);
       finePointerPreference.removeEventListener("change", handlePointerCapabilityChange);
+      window.removeEventListener("scroll", scheduleVisibleSectionCheck);
+      window.removeEventListener("resize", scheduleVisibleSectionCheck);
+      if (revealCheckFrame !== null) cancelAnimationFrame(revealCheckFrame);
       pageObserver.disconnect();
       revealObserver?.disconnect();
     };

@@ -3,7 +3,11 @@ interface Point {
   y: number;
 }
 
-interface TrailPoint extends Point {
+interface TrailSample extends Point {
+  bornAt: number;
+}
+
+interface SpringNode extends Point {
   vx: number;
   vy: number;
 }
@@ -23,24 +27,29 @@ export interface CursorPosition {
   visible: boolean;
 }
 
-const TRAIL_LENGTH = 17;
+const MAX_TRAIL_POINTS = 120;
+const TRAIL_SAMPLE_DISTANCE = 4;
+const MAX_TRAIL_AGE = 2200;
+const MAX_TRAIL_DISTANCE = MAX_TRAIL_POINTS * TRAIL_SAMPLE_DISTANCE;
+const SPRING_DAMPENING = 0.18;
+const STRAND_FADE_BAND_SIZE = 6;
 const MAX_EMBERS = 8;
 const EMBER_LIFETIME = 560;
 const TRAIL_STRANDS = [
-  { spread: -7, phase: 0.2, width: 0.78, blur: 4, head: "rgba(37, 99, 235, 0.72)", mid: "rgba(37, 99, 235, 0.38)" },
-  { spread: -3.5, phase: 1.1, width: 0.92, blur: 4.5, head: "rgba(14, 165, 233, 0.88)", mid: "rgba(56, 189, 248, 0.54)" },
-  { spread: 0, phase: 2.3, width: 1.08, blur: 5, head: "rgba(186, 230, 253, 1)", mid: "rgba(56, 189, 248, 0.68)" },
-  { spread: 3.5, phase: 3.6, width: 0.92, blur: 4.5, head: "rgba(56, 189, 248, 0.86)", mid: "rgba(14, 165, 233, 0.5)" },
-  { spread: 7, phase: 4.7, width: 0.78, blur: 4, head: "rgba(37, 99, 235, 0.7)", mid: "rgba(14, 165, 233, 0.36)" },
+  { nodes: 56, spread: -18, phase: 0.2, spring: 0.235, friction: 0.78, tension: 0.988, width: 0.72, blur: 4, head: "rgba(37, 99, 235, 0.72)", mid: "rgba(37, 99, 235, 0.38)" },
+  { nodes: 48, spread: -9, phase: 1.1, spring: 0.275, friction: 0.77, tension: 0.987, width: 0.86, blur: 4.5, head: "rgba(14, 165, 233, 0.88)", mid: "rgba(56, 189, 248, 0.54)" },
+  { nodes: 60, spread: 0, phase: 2.3, spring: 0.3, friction: 0.75, tension: 0.986, width: 1.12, blur: 5, head: "rgba(186, 230, 253, 1)", mid: "rgba(56, 189, 248, 0.68)" },
+  { nodes: 44, spread: 9, phase: 3.6, spring: 0.265, friction: 0.78, tension: 0.987, width: 0.86, blur: 4.5, head: "rgba(56, 189, 248, 0.86)", mid: "rgba(14, 165, 233, 0.5)" },
+  { nodes: 52, spread: 18, phase: 4.7, spring: 0.225, friction: 0.8, tension: 0.988, width: 0.72, blur: 4, head: "rgba(37, 99, 235, 0.7)", mid: "rgba(14, 165, 233, 0.36)" },
 ];
 
 export class EmberCursor {
   private target: Point = { x: 0, y: 0 };
-  private head: Point = { x: 0, y: 0 };
-  private trail: TrailPoint[] = [];
-  private strandPaths = TRAIL_STRANDS.map(() =>
-    Array.from({ length: TRAIL_LENGTH + 1 }, () => ({ x: 0, y: 0 })),
-  );
+  private trail: TrailSample[] = [];
+  private renderPoints = Array.from({ length: MAX_TRAIL_POINTS + 1 }, () => ({ x: 0, y: 0 }));
+  private strands: Array<{ nodes: SpringNode[] }> = TRAIL_STRANDS.map((strand) => ({
+    nodes: Array.from({ length: strand.nodes }, () => ({ x: 0, y: 0, vx: 0, vy: 0 })),
+  }));
   private embers: EmberParticle[] = [];
   private active = false;
   private initialized = false;
@@ -49,14 +58,70 @@ export class EmberCursor {
   private lastSpawnPoint: Point = { x: 0, y: 0 };
 
   setPointer(x: number, y: number) {
-    this.target = { x, y };
+    const point = { x, y };
+    const startingNewTrail = !this.initialized || !this.active;
+    this.target = point;
     this.active = true;
 
-    if (!this.initialized) {
-      this.head = { x, y };
-      this.trail = Array.from({ length: TRAIL_LENGTH }, () => ({ x, y, vx: 0, vy: 0 }));
-      this.lastSpawnPoint = { x, y };
+    if (startingNewTrail) {
+      this.trail = [{ ...point, bornAt: performance.now() }];
+      this.resetStrands(point);
+      this.lastSpawnPoint = point;
+      this.trailOpacity = 0;
       this.initialized = true;
+      return;
+    }
+
+    this.appendPointerSamples(point, performance.now());
+  }
+
+  private resetStrands(point: Point) {
+    for (const strand of this.strands) {
+      for (const node of strand.nodes) {
+        node.x = point.x;
+        node.y = point.y;
+        node.vx = 0;
+        node.vy = 0;
+      }
+    }
+  }
+
+  private appendPointerSamples(point: Point, now: number) {
+    const lastSample = this.trail[this.trail.length - 1];
+    if (!lastSample) {
+      this.trail.push({ ...point, bornAt: now });
+      return;
+    }
+
+    let startX = lastSample.x;
+    let startY = lastSample.y;
+    let dx = point.x - startX;
+    let dy = point.y - startY;
+    let distance = Math.hypot(dx, dy);
+    if (distance < TRAIL_SAMPLE_DISTANCE) return;
+
+    // Keep only the newest bounded span after a very large pointer jump.
+    if (distance > MAX_TRAIL_DISTANCE) {
+      const retainedRatio = MAX_TRAIL_DISTANCE / distance;
+      startX = point.x - dx * retainedRatio;
+      startY = point.y - dy * retainedRatio;
+      dx = point.x - startX;
+      dy = point.y - startY;
+      distance = MAX_TRAIL_DISTANCE;
+      this.trail.length = 0;
+    }
+
+    const sampleCount = Math.min(MAX_TRAIL_POINTS, Math.floor(distance / TRAIL_SAMPLE_DISTANCE));
+    for (let index = 1; index <= sampleCount; index++) {
+      const distanceAlong = Math.min(index * TRAIL_SAMPLE_DISTANCE, distance);
+      if (distanceAlong >= distance) continue;
+      const progress = distanceAlong / distance;
+      this.trail.push({
+        x: startX + dx * progress,
+        y: startY + dy * progress,
+        bornAt: now,
+      });
+      if (this.trail.length > MAX_TRAIL_POINTS) this.trail.shift();
     }
   }
 
@@ -82,26 +147,14 @@ export class EmberCursor {
     const dt = Math.min(deltaSeconds * 60, 3);
     if (this.active) {
       this.trailOpacity += (1 - this.trailOpacity) * 0.24;
-      this.head.x += (this.target.x - this.head.x) * 0.28;
-      this.head.y += (this.target.y - this.head.y) * 0.28;
-
-      for (let i = 0; i < this.trail.length; i++) {
-        const point = this.trail[i];
-        const leader = i === 0 ? this.head : this.trail[i - 1];
-        const spring = 0.24 - i * 0.009;
-        point.vx = (point.vx + (leader.x - point.x) * spring * dt) * 0.78;
-        point.vy = (point.vy + (leader.y - point.y) * spring * dt) * 0.78;
-        point.x += point.vx * dt;
-        point.y += point.vy * dt;
-      }
 
       const travel = Math.hypot(
-        this.head.x - this.lastSpawnPoint.x,
-        this.head.y - this.lastSpawnPoint.y,
+        this.target.x - this.lastSpawnPoint.x,
+        this.target.y - this.lastSpawnPoint.y,
       );
       if (travel > 20 && now - this.lastSpawnAt > 34) {
         this.spawnEmber(now);
-        this.lastSpawnPoint = { ...this.head };
+        this.lastSpawnPoint = { ...this.target };
         this.lastSpawnAt = now;
       }
     } else {
@@ -113,8 +166,76 @@ export class EmberCursor {
       }
     }
 
-    this.drawTrail(ctx, now);
+    while (this.trail.length > 0 && now - this.trail[0].bornAt > MAX_TRAIL_AGE) {
+      this.trail.shift();
+    }
+
+    const pointCount = this.updateRenderPoints();
+    if (this.active && pointCount >= 2) this.updateStrands(pointCount, now, dt);
+    this.drawTrail(ctx, pointCount);
     this.drawEmbers(ctx, now, dt);
+  }
+
+  private updateRenderPoints() {
+    const pointCount = this.trail.length + 1;
+    this.renderPoints[0].x = this.target.x;
+    this.renderPoints[0].y = this.target.y;
+    for (let index = 1; index < pointCount; index++) {
+      const sample = this.trail[this.trail.length - index];
+      this.renderPoints[index].x = sample.x;
+      this.renderPoints[index].y = sample.y;
+    }
+    return pointCount;
+  }
+
+  private updateStrands(pointCount: number, now: number, dt: number) {
+    for (const [strandIndex, strandConfig] of TRAIL_STRANDS.entries()) {
+      const nodes = this.strands[strandIndex].nodes;
+      let spring = strandConfig.spring;
+
+      for (let index = 0; index < nodes.length; index++) {
+        const progress = index / (nodes.length - 1);
+        const pointPosition = progress * (pointCount - 1);
+        const lowerIndex = Math.floor(pointPosition);
+        const upperIndex = Math.min(pointCount - 1, lowerIndex + 1);
+        const pointMix = pointPosition - lowerIndex;
+        const centerX = this.renderPoints[lowerIndex].x +
+          (this.renderPoints[upperIndex].x - this.renderPoints[lowerIndex].x) * pointMix;
+        const centerY = this.renderPoints[lowerIndex].y +
+          (this.renderPoints[upperIndex].y - this.renderPoints[lowerIndex].y) * pointMix;
+        const before = this.renderPoints[Math.max(0, lowerIndex - 1)];
+        const after = this.renderPoints[Math.min(pointCount - 1, upperIndex + 1)];
+        const tangentX = after.x - before.x;
+        const tangentY = after.y - before.y;
+        const tangentLength = Math.hypot(tangentX, tangentY) || 1;
+        const tangentUnitX = tangentX / tangentLength;
+        const tangentUnitY = tangentY / tangentLength;
+        const normalX = -tangentY / tangentLength;
+        const normalY = tangentX / tangentLength;
+        const waveEnvelope = Math.sin(progress * Math.PI);
+        const ripple = Math.sin(progress * Math.PI * (4 + strandIndex * 0.25) - now * 0.0018 + strandConfig.phase) * 26;
+        const drift = Math.sin(progress * Math.PI * (1.6 + strandIndex * 0.1) + now * 0.0008 + strandConfig.phase * 1.7) * 12;
+        const normalOffset = strandConfig.spread * progress + (ripple + drift) * waveEnvelope;
+        const alongOffset = Math.cos(progress * Math.PI * (4 + strandIndex * 0.18) - now * 0.0013 + strandConfig.phase) * 18 * waveEnvelope;
+        const targetX = centerX + normalX * normalOffset + tangentUnitX * alongOffset;
+        const targetY = centerY + normalY * normalOffset + tangentUnitY * alongOffset;
+        const node = nodes[index];
+        const leader = index > 0 ? nodes[index - 1] : null;
+
+        node.vx += (targetX - node.x) * spring * dt;
+        node.vy += (targetY - node.y) * spring * dt;
+        if (leader) {
+          node.vx += leader.vx * SPRING_DAMPENING * dt;
+          node.vy += leader.vy * SPRING_DAMPENING * dt;
+        }
+        node.vx *= Math.pow(strandConfig.friction, dt);
+        node.vy *= Math.pow(strandConfig.friction, dt);
+        node.x += node.vx * dt;
+        node.y += node.vy * dt;
+
+        spring *= strandConfig.tension;
+      }
+    }
   }
 
   private spawnEmber(now: number) {
@@ -123,8 +244,8 @@ export class EmberCursor {
     const angle = Math.random() * Math.PI * 2;
     const speed = 0.06 + Math.random() * 0.24;
     this.embers.push({
-      x: this.head.x + (Math.random() - 0.5) * 8,
-      y: this.head.y + (Math.random() - 0.5) * 8,
+      x: this.target.x + (Math.random() - 0.5) * 8,
+      y: this.target.y + (Math.random() - 0.5) * 8,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed - 0.16,
       radius: 0.7 + Math.random() * 0.9,
@@ -134,71 +255,62 @@ export class EmberCursor {
     });
   }
 
-  private drawTrail(ctx: CanvasRenderingContext2D, now = performance.now()) {
-    const points = [this.head, ...this.trail];
-    if (points.length < 3) return;
+  private drawTrail(ctx: CanvasRenderingContext2D, pointCount: number) {
+    if (pointCount < 2) return;
 
     ctx.save();
     ctx.globalCompositeOperation = "screen";
-    ctx.globalAlpha = this.trailOpacity;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
     for (const [strandIndex, strand] of TRAIL_STRANDS.entries()) {
-      const path = this.strandPaths[strandIndex];
-      for (let index = 0; index < points.length; index++) {
-        const point = points[index];
-        const previous = points[Math.max(0, index - 1)];
-        const next = points[Math.min(points.length - 1, index + 1)];
-        const tangentX = next.x - previous.x;
-        const tangentY = next.y - previous.y;
-        const length = Math.hypot(tangentX, tangentY) || 1;
-        const normalX = -tangentY / length;
-        const normalY = tangentX / length;
-        const progress = index / (points.length - 1);
-        const envelope = Math.sin(progress * Math.PI);
-        const ripple = Math.sin(index * 0.72 - now * 0.004 + strand.phase) * 6.5;
-        const drift = Math.sin(index * 0.34 + now * 0.002 + strand.phase * 1.7) * 2.2;
-        const offset = (strand.spread + ripple + drift) * envelope;
-        path[index].x = point.x + normalX * offset;
-        path[index].y = point.y + normalY * offset;
-      }
-
-      const gradient = ctx.createLinearGradient(path[0].x, path[0].y, path[path.length - 1].x, path[path.length - 1].y);
-      gradient.addColorStop(0, strand.head);
-      gradient.addColorStop(0.18, strand.head);
-      gradient.addColorStop(0.62, strand.mid);
-      gradient.addColorStop(0.9, "rgba(37, 99, 235, 0.12)");
-      gradient.addColorStop(1, "rgba(37, 99, 235, 0)");
-
-      ctx.beginPath();
-      ctx.moveTo(path[0].x, path[0].y);
-      for (let i = 1; i < path.length - 1; i++) {
-        const current = path[i];
-        const next = path[i + 1];
-        ctx.quadraticCurveTo(
-          current.x,
-          current.y,
-          (current.x + next.x) * 0.5,
-          (current.y + next.y) * 0.5,
+      const path = this.strands[strandIndex].nodes;
+      const nodeCount = path.length;
+      for (let start = 0; start < nodeCount - 1; start += STRAND_FADE_BAND_SIZE) {
+        const end = Math.min(start + STRAND_FADE_BAND_SIZE, nodeCount - 1);
+        const progress = start / (nodeCount - 1);
+        const fade = Math.pow(1 - progress, 1.35) * this.trailOpacity;
+        const gradient = ctx.createLinearGradient(
+          path[start].x,
+          path[start].y,
+          path[end].x,
+          path[end].y,
         );
+        gradient.addColorStop(0, strand.head);
+        gradient.addColorStop(0.62, strand.mid);
+        gradient.addColorStop(1, "rgba(37, 99, 235, 0.12)");
+
+        ctx.beginPath();
+        ctx.moveTo(path[start].x, path[start].y);
+        for (let index = start; index < end; index++) {
+          const previous = path[Math.max(0, index - 1)];
+          const current = path[index];
+          const next = path[index + 1];
+          const following = path[Math.min(nodeCount - 1, index + 2)];
+          ctx.bezierCurveTo(
+            current.x + (next.x - previous.x) / 6,
+            current.y + (next.y - previous.y) / 6,
+            next.x - (following.x - current.x) / 6,
+            next.y - (following.y - current.y) / 6,
+            next.x,
+            next.y,
+          );
+        }
+        ctx.strokeStyle = gradient;
+
+        // A soft halo sits behind the fading core without widening the streak itself.
+        ctx.globalAlpha = fade * 0.2;
+        ctx.lineWidth = strand.width * 3.5;
+        ctx.shadowColor = strand.head;
+        ctx.shadowBlur = strand.blur * 2;
+        ctx.stroke();
+
+        ctx.globalAlpha = fade;
+        ctx.lineWidth = strand.width;
+        ctx.shadowColor = strand.mid;
+        ctx.shadowBlur = Math.min(strand.blur, 3);
+        ctx.stroke();
       }
-      ctx.lineTo(path[path.length - 1].x, path[path.length - 1].y);
-      ctx.strokeStyle = gradient;
-
-      // A broad, low-opacity pass gives each ribbon an airy halo.
-      ctx.globalAlpha = this.trailOpacity * 0.22;
-      ctx.lineWidth = strand.width * 3.5;
-      ctx.shadowColor = strand.head;
-      ctx.shadowBlur = strand.blur * 2;
-      ctx.stroke();
-
-      // Keep a separate narrow stroke as the crisp luminous core.
-      ctx.globalAlpha = this.trailOpacity;
-      ctx.lineWidth = strand.width;
-      ctx.shadowColor = strand.mid;
-      ctx.shadowBlur = Math.min(strand.blur, 3);
-      ctx.stroke();
     }
 
     ctx.restore();
