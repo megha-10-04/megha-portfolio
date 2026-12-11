@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import ProjectGallery3D from "./ProjectGallery3D";
 
 interface Particle {
   x: number;
@@ -33,68 +34,35 @@ const PROJECTS: ProjectData[] = [
   {
     id: "proj-01",
     slug: "ai-student-coach",
-    number: "01 / 06",
+    number: "01 / 03",
     title: "AI STUDENT COACH",
-    category: "[CONTENT PLACEHOLDER]",
-    tag: "[CONTENT PLACEHOLDER]",
+    category: "AI / PRODUCTIVITY",
+    tag: "REACT NATIVE · AI",
     description:
-      "[CONTENT PLACEHOLDER: One short factual description of AI Student Coach.]",
+      "An AI-powered student companion combining study planning, expense tracking and mood insights.",
     side: "left",
   },
   {
     id: "proj-02",
-    slug: "drishti",
-    number: "02 / 06",
-    title: "DRISHTI",
-    category: "[CONTENT PLACEHOLDER]",
-    tag: "[CONTENT PLACEHOLDER]",
+    slug: "ai-photobooth",
+    number: "02 / 03",
+    title: "AI PHOTOBOOTH",
+    category: "COMPUTER VISION",
+    tag: "PYTHON · MEDIAPIPE",
     description:
-      "[CONTENT PLACEHOLDER: One short factual description of Drishti.]",
+      "An interactive photobooth experiment built with computer vision and real-time visual processing.",
     side: "right",
   },
   {
     id: "proj-03",
-    slug: "ai-photobooth",
-    number: "03 / 06",
-    title: "AI PHOTOBOOTH",
-    category: "[CONTENT PLACEHOLDER]",
-    tag: "[CONTENT PLACEHOLDER]",
-    description:
-      "[CONTENT PLACEHOLDER: One short factual description of AI Photobooth.]",
-    side: "left",
-  },
-  {
-    id: "proj-04",
     slug: "whatsapp-automation",
-    number: "04 / 06",
+    number: "03 / 03",
     title: "WHATSAPP AUTOMATION",
-    category: "[CONTENT PLACEHOLDER]",
-    tag: "[CONTENT PLACEHOLDER]",
+    category: "AUTOMATION",
+    tag: "PYTHON · PYAUTOGUI",
     description:
-      "[CONTENT PLACEHOLDER: One short factual description of WhatsApp Automation.]",
-    side: "right",
-  },
-  {
-    id: "proj-05",
-    number: "05 / 06",
-    title: "PORTAL PLACEHOLDER 05",
-    category: "[CONTENT PLACEHOLDER]",
-    tag: "[CONTENT PLACEHOLDER]",
-    description:
-      "[CONTENT PLACEHOLDER: Layout testing portal frame for visual progression evaluation.]",
+      "A Python-based automation project for scheduling and streamlining WhatsApp messaging workflows.",
     side: "left",
-    isPlaceholder: true,
-  },
-  {
-    id: "proj-06",
-    number: "06 / 06",
-    title: "PORTAL PLACEHOLDER 06",
-    category: "[CONTENT PLACEHOLDER]",
-    tag: "[CONTENT PLACEHOLDER]",
-    description:
-      "[CONTENT PLACEHOLDER: Layout testing portal frame for visual progression evaluation.]",
-    side: "right",
-    isPlaceholder: true,
   },
 ];
 
@@ -454,108 +422,14 @@ export default function ProjectUniverse() {
               Project Universe
             </h2>
             <p className="font-mono text-[9px] sm:text-[10px] tracking-[0.28em] text-white/40 uppercase font-light">
-              06 PORTALS
+              07 PORTALS
             </p>
           </div>
         </header>
-
-        {/* Spatial Stage: Six Portals Along Gentle Organic Curved Path */}
-        <div
-          style={{
-            perspective: "1200px",
-            perspectiveOrigin: "50% 50%",
-            maskImage: "linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%)",
-            WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%)",
-          }}
-          className="relative z-20 flex-1 w-full max-w-5xl mx-auto flex items-center justify-center pointer-events-none"
-        >
-          {/* Axis Orbital Node Dots on the Stationary Central Beam */}
-          <div className="absolute inset-0 pointer-events-none z-10">
-            {PROJECTS.map((proj, idx) => (
-              <div
-                key={`axis-${proj.id}`}
-                ref={(el) => {
-                  axisNodeRefs.current[idx] = el;
-                }}
-                className="absolute left-1/2 top-1/2 w-2 h-2 rounded-full bg-cyan-300 shadow-[0_0_8px_#22d3ee] border border-cyan-400/80 pointer-events-none transition-opacity duration-300"
-              />
-            ))}
-          </div>
-
-          {/* Six Portal Frames */}
-          {PROJECTS.map((proj, idx) => {
-            const isFocused = activeProjectIndex === idx;
-
-            return (
-              <div
-                key={proj.id}
-                ref={(el) => {
-                  cardRefs.current[idx] = el;
-                }}
-                inert={!isFocused}
-                style={{ transformStyle: "preserve-3d", willChange: "transform, opacity" }}
-                className="absolute top-1/2 left-1/2 w-[88%] sm:w-[450px] md:w-[480px] lg:w-[500px] max-w-xl"
-              >
-                <div
-                  className={`group relative rounded-xs border backdrop-blur-md p-6 sm:p-7 md:p-8 transition-all duration-400 overflow-hidden ${
-                    isFocused
-                      ? "border-cyan-400/50 bg-[#07132a]/85 shadow-[0_15px_40px_rgba(0,0,0,0.7)]"
-                      : "border-white/15 bg-[#050b18]/65 hover:border-cyan-400/35 hover:bg-[#07132a]/70"
-                  }`}
-                >
-                  {/* Corner Crosshairs */}
-                  <span className="absolute top-2.5 left-2.5 font-mono text-[9px] text-white/30">+</span>
-                  <span className="absolute top-2.5 right-2.5 font-mono text-[9px] text-white/30">+</span>
-                  <span className="absolute bottom-2.5 left-2.5 font-mono text-[9px] text-white/30">+</span>
-                  <span className="absolute bottom-2.5 right-2.5 font-mono text-[9px] text-white/30">+</span>
-
-                  {/* Header: Number & Category */}
-                  <div className="flex items-center justify-between font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.26em] text-white/50 mb-3.5">
-                    <span className="text-cyan-400 font-medium">{proj.number}</span>
-                    <span className="text-white/40">{proj.category}</span>
-                  </div>
-
-                  {/* Project Title */}
-                  <div className="mb-2.5">
-                    <h3
-                      style={{ fontWeight: 150 }}
-                      className={`font-display uppercase text-2xl sm:text-3xl md:text-[2.6rem] leading-[0.94] tracking-[0.08em] transition-colors duration-400 ${
-                        isFocused ? "text-cyan-100" : "text-white/85"
-                      }`}
-                    >
-                      {proj.title}
-                    </h3>
-                  </div>
-
-                  {/* Short Description */}
-                  <p className="text-xs sm:text-[13px] leading-relaxed text-white/65 font-normal tracking-wide mb-5 border-t border-white/10 pt-3">
-                    {proj.description}
-                  </p>
-
-                  {/* Action Affordances */}
-                  <div className="flex items-center justify-between font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.24em] pt-3 border-t border-white/10">
-                    {proj.isPlaceholder ? (
-                      <span className="text-white/30 tracking-[0.2em]">
-                        [TEST FRAME &bull; INACTIVE]
-                      </span>
-                    ) : (
-                      <Link
-                        href={`/project/${proj.slug}`}
-                        className="text-cyan-300 hover:text-white transition-colors cursor-pointer"
-                      >
-                        ENTER PORTAL &rarr;
-                      </Link>
-                    )}
-
-                    <div className="flex items-center gap-3">
-                      <span className="text-white/30">[CONTENT PLACEHOLDER]</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        {/* Three.js Project Gallery */}
+        <div className="relative z-20 flex-1 w-full max-w-6xl mx-auto min-h-0">
+          <ProjectGallery3D />
+      </div>
 
         {/* Footer Navigation Tracker */}
         <footer className="relative z-30 w-full max-w-7xl mx-auto flex items-center justify-between pt-3.5 pb-1 border-t border-white/10 font-mono text-[9px] sm:text-[10px] tracking-[0.26em] uppercase text-white/40 pointer-events-none bg-gradient-to-t from-[#020306] via-[#020306]/90 to-transparent">
