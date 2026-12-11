@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
+import CircularCarousel from "@/components/CircularCarousel";
+import PixelCard from "@/components/PixelCard";
 
 interface AchievementItem {
   id: string;
@@ -92,134 +94,18 @@ const ACHIEVEMENTS: AchievementItem[] = [
 
 export default function AchievementsOrbit() {
   const [activeIdx, setActiveIdx] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
   const [modalItem, setModalItem] = useState<AchievementItem | null>(null);
-  const [isMobile, setIsMobile] = useState(false);
-  const [reduceMotion, setReduceMotion] = useState(false);
-
-  const containerRef = useRef<HTMLDivElement>(null);
-  const cardsPlaneRef = useRef<HTMLDivElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
   const modalCloseRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-  const startXRef = useRef(0);
-  const currentDragRef = useRef(0);
-  const hasMovedRef = useRef(false);
-
-  const targetTiltRef = useRef({ x: 0, y: 0 });
-  const currentTiltRef = useRef({ x: 0, y: 0 });
-  const tiltRafRef = useRef<number | null>(null);
-
   const total = ACHIEVEMENTS.length;
 
-  const goToNext = useCallback(() => {
-    setActiveIdx((prev) => (prev + 1) % total);
-  }, [total]);
-
-  const goToPrev = useCallback(() => {
-    setActiveIdx((prev) => (prev - 1 + total) % total);
-  }, [total]);
-
-  const applyPlaneTransform = useCallback(() => {
-    const plane = cardsPlaneRef.current;
-    if (!plane) return;
-    const { x, y } = currentTiltRef.current;
-    const dragX = currentDragRef.current;
-    plane.style.transform = `translate3d(${(x * 10 + dragX).toFixed(1)}px, ${(y * -5).toFixed(1)}px, 0) rotateX(${(y * -3).toFixed(2)}deg) rotateY(${(x * 6).toFixed(2)}deg)`;
-  }, []);
-
-  const animateTilt = useCallback(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      targetTiltRef.current = { x: 0, y: 0 };
-      currentTiltRef.current = { x: 0, y: 0 };
-      applyPlaneTransform();
-      return;
-    }
-    if (tiltRafRef.current !== null) return;
-
-    const step = () => {
-      const ease = 0.085;
-      const dx = targetTiltRef.current.x - currentTiltRef.current.x;
-      const dy = targetTiltRef.current.y - currentTiltRef.current.y;
-      currentTiltRef.current.x += dx * ease;
-      currentTiltRef.current.y += dy * ease;
-      applyPlaneTransform();
-
-      if (Math.abs(dx) > 0.0007 || Math.abs(dy) > 0.0007) {
-        tiltRafRef.current = requestAnimationFrame(step);
-      } else {
-        currentTiltRef.current = { ...targetTiltRef.current };
-        applyPlaneTransform();
-        tiltRafRef.current = null;
-      }
-    };
-
-    tiltRafRef.current = requestAnimationFrame(step);
-  }, [applyPlaneTransform]);
-
-  useEffect(() => {
-    const mobileQuery = window.matchMedia("(max-width: 639px)");
-    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const updateResponsiveState = () => setIsMobile(mobileQuery.matches);
-    const updateMotionState = () => {
-      setReduceMotion(motionQuery.matches);
-      if (motionQuery.matches) {
-        if (tiltRafRef.current !== null) cancelAnimationFrame(tiltRafRef.current);
-        tiltRafRef.current = null;
-        targetTiltRef.current = { x: 0, y: 0 };
-        currentTiltRef.current = { x: 0, y: 0 };
-        applyPlaneTransform();
-      }
-    };
-    updateResponsiveState();
-    updateMotionState();
-    mobileQuery.addEventListener("change", updateResponsiveState);
-    motionQuery.addEventListener("change", updateMotionState);
-    return () => {
-      mobileQuery.removeEventListener("change", updateResponsiveState);
-      motionQuery.removeEventListener("change", updateMotionState);
-      if (tiltRafRef.current !== null) cancelAnimationFrame(tiltRafRef.current);
-    };
-  }, [applyPlaneTransform]);
-
-  // Section cursor movement listener
-  const handleSectionMouseMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (isDragging || modalItem) return;
-    if (e.pointerType === "touch") return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const normalizedX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-    const normalizedY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    targetTiltRef.current = {
-      x: Math.max(-1, Math.min(1, normalizedX)),
-      y: Math.max(-1, Math.min(1, normalizedY)),
-    };
-    animateTilt();
-  };
-
-  const handleSectionMouseLeave = () => {
-    targetTiltRef.current = { x: 0, y: 0 };
-    animateTilt();
-  };
-
-  // Keyboard navigation
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (modalItem || !sectionRef.current?.contains(document.activeElement)) {
-        return;
-      }
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        goToPrev();
-      }
-      if (e.key === "ArrowRight") {
-        e.preventDefault();
-        goToNext();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [modalItem, goToNext, goToPrev]);
+  const carouselItems = useMemo(() => ACHIEVEMENTS.map((achievement) => ({
+    id: achievement.id,
+    title: achievement.label,
+    alt: achievement.label,
+    subtitle: achievement.datePlaceholder,
+    achievement,
+  })), []);
 
   useEffect(() => {
     if (!modalItem) return;
@@ -256,60 +142,20 @@ export default function AchievementsOrbit() {
     };
   }, [modalItem]);
 
-  // Pointer drag handling
-  const handlePointerDown = (e: React.PointerEvent) => {
-    if (modalItem) return;
-    setIsDragging(true);
-    hasMovedRef.current = false;
-    startXRef.current = e.clientX;
-    currentDragRef.current = 0;
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!isDragging) return;
-    const deltaX = e.clientX - startXRef.current;
-    if (Math.abs(deltaX) > 6) {
-      hasMovedRef.current = true;
+  const handleCarouselItemClick = (item: (typeof carouselItems)[number], index: number) => {
+    if (index !== activeIdx) {
+      setActiveIdx(index);
+      return;
     }
-    currentDragRef.current = deltaX;
-    applyPlaneTransform();
-  };
-
-  const handlePointerUp = () => {
-    if (!isDragging) return;
-    setIsDragging(false);
-    const deltaX = currentDragRef.current;
-    currentDragRef.current = 0;
-    applyPlaneTransform();
-
-    const threshold = 50;
-    if (deltaX < -threshold) {
-      goToNext();
-    } else if (deltaX > threshold) {
-      goToPrev();
-    }
-  };
-
-  // Card click handler
-  const handleCardClick = (idx: number) => {
-    if (hasMovedRef.current) return;
-    if (idx === activeIdx) {
-      previousFocusRef.current = document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-      setModalItem(ACHIEVEMENTS[idx]);
-    } else {
-      setActiveIdx(idx);
-    }
+    previousFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    setModalItem(item.achievement);
   };
 
   return (
     <section
       id="achievements"
-      ref={sectionRef}
-      onPointerMove={handleSectionMouseMove}
-      onPointerLeave={handleSectionMouseLeave}
       className="relative w-full bg-[#020306]/68 text-[#f2f4f8] pt-20 md:pt-24 pb-20 md:pb-28 px-4 sm:px-6 md:px-12 lg:px-16 overflow-hidden select-none border-t border-white/5"
     >
       {/* Deep cosmic atmosphere behind the floating gallery */}
@@ -317,25 +163,25 @@ export default function AchievementsOrbit() {
         {/* Deep Midnight Blue Nebula Cloud */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(14,24,46,0.5)_0%,rgba(5,10,20,0.25)_55%,transparent_80%)]" />
 
-        {/* Soft amber nebula keeps the objects suspended without a visible floor */}
-        <div className="absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 w-[min(90vw,900px)] h-[300px] bg-[radial-gradient(ellipse_at_center,rgba(235,190,120,0.09)_0%,rgba(80,92,124,0.035)_52%,transparent_75%)] blur-2xl" />
+        {/* Soft blue nebula keeps the objects suspended without a visible floor */}
+        <div className="absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 w-[min(90vw,900px)] h-[300px] bg-[radial-gradient(ellipse_at_center,rgba(14,165,233,0.075)_0%,rgba(37,99,235,0.035)_52%,transparent_75%)] blur-2xl" />
 
         {/* Vertical subtle cosmic axis spine */}
-        <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-[1px] bg-gradient-to-b from-white/[0.04] via-[#f5d79e]/[0.09] to-transparent" />
+        <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-[1px] bg-gradient-to-b from-white/[0.04] via-[#BAE6FD]/[0.09] to-transparent" />
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto flex flex-col">
+      <div className="relative z-10 mx-auto flex w-full max-w-[96rem] flex-col">
         {/* Section Header */}
         <div className="w-full flex flex-col mb-8 md:mb-10">
           <div className="flex items-center justify-between font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.3em] text-white/40 pb-4 border-b border-white/10">
             <div className="flex items-center gap-3">
-              <span className="text-[#f5d79e]/90 font-mono">05</span>
+              <span className="text-[#BAE6FD]/90 font-mono">05</span>
               <span className="text-white/20">/</span>
               <span>ORBITAL RECOGNITION</span>
             </div>
             <div className="hidden sm:flex items-center gap-2 text-white/30 tracking-[0.25em]">
-              <span className="text-[#f5d79e]/70">CINEMATIC ORBITAL GALLERY</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-[#f5d79e]/70 shadow-[0_0_8px_#f5d79e]" />
+              <span className="text-[#BAE6FD]/70">CINEMATIC ORBITAL GALLERY</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-[#BAE6FD]/70 shadow-[0_0_8px_#BAE6FD]" />
             </div>
           </div>
 
@@ -352,181 +198,93 @@ export default function AchievementsOrbit() {
           </div>
         </div>
 
-        {/* Floating gallery on one consistent horizontal plane */}
-        <div
-          ref={containerRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          className="relative w-full h-[540px] sm:h-[620px] lg:h-[680px] flex items-center justify-center cursor-grab active:cursor-grabbing touch-pan-y select-none"
-          style={{ perspective: "1500px" }}
-        >
-          {/* Cards share one vertical plane; depth comes from scale and perspective only */}
-          <div
-            ref={cardsPlaneRef}
-            className="relative w-full h-full flex items-center justify-center pointer-events-none will-change-transform"
-            style={{ transformStyle: "preserve-3d" }}
-          >
-            {ACHIEVEMENTS.map((item, idx) => {
-              const diff = idx - activeIdx;
-              const absDiff = Math.abs(diff);
-              const isCenter = diff === 0;
-              const stepX = isMobile ? 210 : 330;
-              const translateX = diff * stepX;
-              const translateZ = -absDiff * (isMobile ? 85 : 115);
-              const rotateY = diff === 0 ? 0 : diff < 0 ? 11 : -11;
-              const scale = Math.max(0.7, 1 - absDiff * 0.13);
-              const opacity = absDiff > 2.2 ? 0 : Math.max(0.38, 1 - absDiff * 0.26);
-              const zIndex = Math.round(30 - absDiff * 10);
-
+        <div className="relative h-[812px] w-full sm:h-[952px] lg:h-[1036px]">
+          <CircularCarousel
+            items={carouselItems}
+            renderItem={(item) => {
+              const achievement = item.achievement;
+              const years = achievement.datePlaceholder.match(/\d{4}(?:\s*[–-]\s*\d{4})?/g)?.join(" · ");
               return (
-                <article
-                  key={item.id}
-                  style={{
-                    transform: `translateX(${translateX.toFixed(1)}px) translateZ(${translateZ.toFixed(1)}px) rotateY(${rotateY}deg) scale(${scale})`,
-                    opacity,
-                    zIndex,
-                    transition: isDragging || reduceMotion
-                      ? "none"
-                      : "transform 550ms cubic-bezier(0.16, 1, 0.3, 1), opacity 550ms cubic-bezier(0.16, 1, 0.3, 1)",
-                  }}
-                  className="absolute w-[290px] sm:w-[360px] lg:w-[410px] h-[450px] sm:h-[530px] lg:h-[590px] pointer-events-auto select-none group will-change-transform"
-                  aria-label={`${item.label} — Slot ${item.number}`}
-                  inert={opacity === 0}
+                <PixelCard
+                  className="achievement-pixel-card"
+                  style={{ width: "100%", height: "100%" }}
+                  colors={["#BAE6FD", "#38BDF8", "#2563EB"]}
+                  gap={16}
+                  speed={16}
+                  pixelSize={1.8}
+                  origin="pointer"
+                  spotlight={0.16}
+                  glow={0.22}
+                  glowColor="#0EA5E9"
+                  opacity={0.62}
+                  fade={0.22}
+                  trigger="hover"
+                  clickPulse={false}
+                  intro={false}
+                  noFocus
+                  theme="dark"
+                  radius={16}
                 >
-                  {/* MAIN CARD GLASS CONTAINER */}
-                  <div
-                    className={`relative w-full h-full rounded-[22px] p-5 sm:p-7 flex flex-col justify-between overflow-hidden backdrop-blur-xl transition-all duration-500 ${
-                      isCenter
-                        ? "bg-[#0b101c]/80 border border-[#f5d79e]/45 shadow-[0_0_35px_rgba(235,190,120,0.22),inset_0_0_22px_rgba(245,215,160,0.14),0_30px_60px_rgba(0,0,0,0.85)]"
-                        : "bg-[#070b14]/75 border border-[#f5d79e]/22 shadow-[0_15px_35px_rgba(0,0,0,0.7)]"
-                    }`}
-                  >
-                    {/* Warm Champagne Corner Glow Accents */}
-                    <div className="absolute top-0 left-0 w-36 h-36 bg-[radial-gradient(circle_at_top_left,rgba(245,215,160,0.2)_0%,transparent_70%)] pointer-events-none" />
-                    <div className="absolute bottom-0 right-0 w-36 h-36 bg-[radial-gradient(circle_at_bottom_right,rgba(235,190,120,0.14)_0%,transparent_70%)] pointer-events-none" />
-
-                    {/* TOP BAR: Number, Dash, and Diagonal Arrow */}
-                    <div className="relative z-10 flex items-center justify-between pb-2">
-                      <div className="flex items-center gap-3">
-                        <span className="font-mono text-xs sm:text-sm tracking-[0.2em] text-[#f5d79e] font-medium">
-                          {item.number}
-                        </span>
-                        <span className="w-6 sm:w-8 h-[1px] bg-[#f5d79e]/45" />
-                      </div>
-
-                      {/* Diagonal Arrow Icon */}
-                      <button
-                        type="button"
-                        onClick={() => handleCardClick(idx)}
-                        className="text-[#f5d79e]/80 group-hover:text-[#f5d79e] transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f5d79e]"
-                        aria-label={`Inspect ${item.label}`}
-                      >
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <line x1="7" y1="17" x2="17" y2="7" />
-                          <polyline points="7 7 17 7 17 17" />
-                        </svg>
-                      </button>
-                    </div>
-
-                    {/* CENTER VISUAL AREA: Floating Seamless Celestial Artwork (No box borders, matching reference) */}
-                    <div className="relative z-10 w-full flex-1 flex items-center justify-center overflow-hidden my-2">
-                      <CelestialVisual type={item.visualType} />
-                    </div>
-
-                    {/* LOWER CONTENT BLOCK: Title, Description, and Tags */}
-                    <div className="relative z-10 flex flex-col pt-1">
-                      <h3 className="font-display uppercase text-lg sm:text-xl lg:text-2xl tracking-[0.16em] text-white/95 mb-1.5 font-normal">
-                        {item.label}
-                      </h3>
-
-                      <p className="text-[11px] sm:text-xs leading-relaxed text-white/65 font-light line-clamp-2 mb-3">
-                        {item.summary}
-                      </p>
-
-                      {/* Tags Row */}
-                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        {item.tags.map((tag, tIdx) => (
-                          <span
-                            key={tIdx}
-                            className="px-2.5 py-0.5 sm:py-1 rounded-md border border-white/12 bg-white/[0.04] font-mono text-[9px] sm:text-[10px] text-white/60 tracking-wider"
-                          >
-                            {tag}
-                          </span>
-                        ))}
+                  <article className="achievement-card-content flex h-full min-w-0 flex-col p-5 sm:p-7 lg:p-8" aria-label={`${achievement.label}, ${achievement.number}`}>
+                    <div className="flex items-start justify-between gap-3 border-b border-sky-200/[0.12] pb-4">
+                      <div className="flex items-center gap-3 font-mono text-[10px] tracking-[0.2em] text-sky-100/70">
+                        <span>{achievement.number}</span>
+                        <span className="h-px w-7 bg-sky-300/35" />
+                        {years && <span>{years}</span>}
                       </div>
                     </div>
-                  </div>
-
-                </article>
+                    <div className="my-4 min-h-0 flex-1 overflow-hidden" aria-hidden="true">
+                      <CelestialVisual type={achievement.visualType} />
+                    </div>
+                    <div className="mt-auto">
+                      <h3 className="font-display text-2xl font-normal uppercase leading-tight tracking-[0.1em] text-white/95 sm:text-3xl">{achievement.label}</h3>
+                      <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-white/75">{achievement.summary}</p>
+                      {achievement.tags.length > 0 && (
+                        <ul className="mt-4 flex flex-wrap gap-2" aria-label="Achievement tags">
+                          {achievement.tags.map((tag) => <li key={tag} className="rounded border border-sky-100/[0.12] bg-slate-950/65 px-2.5 py-1.5 font-mono text-[9px] tracking-wide text-sky-100/65">{tag}</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  </article>
+                </PixelCard>
               );
-            })}
-          </div>
+            }}
+            activeIndex={activeIdx}
+            onChange={setActiveIdx}
+            onItemClick={handleCarouselItemClick}
+            preset="cylinder"
+            intro="none"
+            cardWidth={570}
+            cardHeight={700}
+            aspectRatio={0.814}
+            gap={28}
+            autoplay="off"
+            draggable
+            momentum={0.58}
+            snap
+            focusOnClick
+            pauseOnHover
+            parallax={0}
+            pointerLift={14}
+            stretch={0}
+            depthFade={0.12}
+            fadeColor="#020817"
+            innerShade={0.12}
+            cornerRadius={16}
+            ariaLabel="Achievements carousel"
+            className="achievement-carousel"
+            style={{ height: "100%" }}
+          />
         </div>
 
-        {/* Orbit Gallery Controls & Indicators */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-white/10 font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.26em] text-white/40">
-          <div className="flex items-center gap-2.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#f5d79e] shadow-[0_0_8px_#f5d79e]" />
-            <span>
-              FOCUS: <span className="text-[#f5d79e]/90 font-medium">{ACHIEVEMENTS[activeIdx]?.label}</span>
-            </span>
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-5 font-mono text-[9px] uppercase tracking-[0.24em] text-white/45 sm:flex-row sm:text-[10px]">
+          <div className="min-w-0 truncate" aria-live="polite">
+            <span className="mr-3 text-sky-100/55">{String(activeIdx + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}</span>
+            <span className="text-sky-100/85">{ACHIEVEMENTS[activeIdx]?.label}</span>
           </div>
-
-          {/* Navigation Controls */}
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={goToPrev}
-              className="p-2 px-3.5 border border-white/15 hover:border-[#f5d79e]/50 hover:text-white transition-colors cursor-pointer rounded-xs"
-              aria-label="Previous achievement"
-            >
-              &larr; PREV
-            </button>
-
-            {/* Indicator Dots */}
-            <div className="flex items-center gap-2">
-              {ACHIEVEMENTS.map((a, i) => (
-                <button
-                  key={`dot-${a.id}`}
-                  type="button"
-                  onClick={() => setActiveIdx(i)}
-                  className={`transition-all duration-300 cursor-pointer ${
-                    activeIdx === i
-                      ? "w-4 h-1.5 rounded-full bg-[#f5d79e] shadow-[0_0_6px_#f5d79e]"
-                      : "w-1.5 h-1.5 rounded-full bg-white/25 hover:bg-white/50"
-                  }`}
-                  aria-label={`Select slot ${i + 1}`}
-                />
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={goToNext}
-              className="p-2 px-3.5 border border-white/15 hover:border-[#f5d79e]/50 hover:text-white transition-colors cursor-pointer rounded-xs"
-              aria-label="Next achievement"
-            >
-              NEXT &rarr;
-            </button>
-          </div>
-
-          <div className="text-white/35 text-[9px] tracking-[0.3em]">
-            DRAG / SWIPE TO ROTATE
-          </div>
+          <span className="text-white/35">DRAG · SWIPE · ARROW KEYS</span>
         </div>
       </div>
-
       {/* RESTRAINED DETAIL MODAL VIEW (Section 6 Requirement) */}
       {modalItem && (
         <div
@@ -537,20 +295,20 @@ export default function AchievementsOrbit() {
           onClick={() => setModalItem(null)}
         >
           <div
-            className="relative w-full max-w-2xl rounded-2xl border border-[#f5d79e]/35 bg-[#0b101c]/95 p-6 sm:p-10 text-left shadow-[0_25px_70px_rgba(0,0,0,0.9),0_0_40px_rgba(235,190,120,0.15)] overflow-hidden"
+            className="relative w-full max-w-2xl rounded-2xl border border-[#BAE6FD]/35 bg-[#0b101c]/95 p-6 sm:p-10 text-left shadow-[0_25px_70px_rgba(0,0,0,0.9),0_0_40px_rgba(14,165,233,0.12)] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header / Slot & Close */}
             <div className="flex items-center justify-between font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.28em] text-white/40 pb-4 border-b border-white/10 mb-6">
-              <div className="flex items-center gap-2 text-[#f5d79e]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#f5d79e]" />
+              <div className="flex items-center gap-2 text-[#BAE6FD]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#BAE6FD]" />
                 <span>SLOT {modalItem.number} / VERIFIED ACHIEVEMENT</span>
               </div>
               <button
                 type="button"
                 ref={modalCloseRef}
                 onClick={() => setModalItem(null)}
-                className="text-white/45 hover:text-white transition-colors cursor-pointer px-2 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f5d79e]"
+                className="text-white/45 hover:text-white transition-colors cursor-pointer px-2 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#BAE6FD]"
                 aria-label="Close modal"
               >
                 [CLOSE &times;]
@@ -566,7 +324,7 @@ export default function AchievementsOrbit() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 p-3.5 rounded-xl border border-white/10 bg-white/[0.02] font-mono text-[10px] tracking-wider">
               <div>
                 <span className="text-white/35 block mb-1">DATE:</span>
-                <span className="text-[#f5d79e]/90">{modalItem.datePlaceholder}</span>
+                <span className="text-[#BAE6FD]/90">{modalItem.datePlaceholder}</span>
               </div>
               <div>
                 <span className="text-white/35 block mb-1">ORGANISATION:</span>
@@ -589,8 +347,8 @@ export default function AchievementsOrbit() {
             </div>
 
             {/* Certificate / Image Frame Placeholder */}
-            <div className="mb-6 p-6 rounded-xl border border-dashed border-[#f5d79e]/25 bg-black/40 flex flex-col items-center justify-center text-center">
-              <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#f5d79e]/80 mb-1">
+            <div className="mb-6 p-6 rounded-xl border border-dashed border-[#BAE6FD]/25 bg-black/40 flex flex-col items-center justify-center text-center">
+              <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#BAE6FD]/80 mb-1">
                 [CERTIFICATE / ASSET PLACEHOLDER]
               </span>
               <span className="font-mono text-[9px] text-white/35">
@@ -607,7 +365,7 @@ export default function AchievementsOrbit() {
               <button
                 type="button"
                 onClick={() => setModalItem(null)}
-                className="hover:text-[#f5d79e] transition-colors cursor-pointer text-white/70"
+                className="hover:text-[#BAE6FD] transition-colors cursor-pointer text-white/70"
               >
                 RETURN TO GALLERY &rarr;
               </button>
@@ -625,18 +383,18 @@ export default function AchievementsOrbit() {
 function CelestialVisual({ type }: { type: AchievementItem["visualType"] }) {
   switch (type) {
     case "vortex":
-      // Swirling golden spiral galaxy vortex with particle arms matching card 01 in reference
+      // Swirling cyan spiral galaxy vortex with particle arms matching card 01 in reference
       return (
         <div className="relative w-full h-full flex items-center justify-center pointer-events-none">
           {/* Ambient Warm Glow */}
-          <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(245,215,160,0.22)_0%,rgba(212,175,55,0.08)_50%,transparent_75%)] blur-xl" />
+          <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.14)_0%,rgba(37,99,235,0.08)_50%,transparent_75%)] blur-xl" />
           <svg className="w-52 h-52 sm:w-60 sm:h-60 animate-spin-very-slow overflow-visible" viewBox="0 0 240 240" fill="none">
             <defs>
               <radialGradient id="vortexCoreGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#fffdfa" stopOpacity="1" />
-                <stop offset="25%" stopColor="#f5d79e" stopOpacity="0.85" />
-                <stop offset="60%" stopColor="#d4af37" stopOpacity="0.4" />
-                <stop offset="100%" stopColor="#d4af37" stopOpacity="0" />
+                <stop offset="0%" stopColor="#BAE6FD" stopOpacity="1" />
+                <stop offset="25%" stopColor="#BAE6FD" stopOpacity="0.85" />
+                <stop offset="60%" stopColor="#0EA5E9" stopOpacity="0.4" />
+                <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0" />
               </radialGradient>
             </defs>
             {/* Luminous Core */}
@@ -644,32 +402,32 @@ function CelestialVisual({ type }: { type: AchievementItem["visualType"] }) {
             {/* Swirling Arms */}
             <path
               d="M120 120 C135 105, 160 105, 172 125 C185 145, 170 175, 145 188 C115 200, 75 178, 65 148 C52 110, 85 68, 128 55 C178 42, 218 85, 218 135"
-              stroke="#f5d79e"
+              stroke="#BAE6FD"
               strokeWidth="2.8"
               strokeLinecap="round"
               opacity="0.85"
             />
             <path
               d="M120 120 C105 135, 80 135, 68 115 C55 95, 70 65, 95 52 C125 40, 165 62, 175 92 C188 130, 155 172, 112 185 C62 198, 22 155, 22 105"
-              stroke="#e8c88c"
+              stroke="#38BDF8"
               strokeWidth="2.2"
               strokeLinecap="round"
               opacity="0.7"
             />
             <path
               d="M120 120 C130 112, 145 115, 152 128 C158 142, 148 160, 132 168 C112 178, 85 162, 78 142 C70 115, 92 85, 122 75"
-              stroke="#fff6e5"
+              stroke="#BAE6FD"
               strokeWidth="1.6"
               strokeLinecap="round"
               opacity="0.6"
             />
             {/* Particle Stars & Beads */}
             <circle cx="140" cy="100" r="1.8" fill="#fff" opacity="0.95" />
-            <circle cx="158" cy="138" r="2" fill="#f5d79e" opacity="0.9" />
+            <circle cx="158" cy="138" r="2" fill="#BAE6FD" opacity="0.9" />
             <circle cx="90" cy="150" r="1.6" fill="#fff" opacity="0.85" />
-            <circle cx="75" cy="95" r="1.5" fill="#f5d79e" opacity="0.8" />
+            <circle cx="75" cy="95" r="1.5" fill="#BAE6FD" opacity="0.8" />
             <circle cx="190" cy="145" r="1.4" fill="#fff" opacity="0.75" />
-            <circle cx="160" cy="70" r="1.2" fill="#f5d79e" opacity="0.7" />
+            <circle cx="160" cy="70" r="1.2" fill="#BAE6FD" opacity="0.7" />
           </svg>
         </div>
       );
@@ -678,19 +436,19 @@ function CelestialVisual({ type }: { type: AchievementItem["visualType"] }) {
       // Celestial planet orb with tilted planetary rings matching card 02 in reference
       return (
         <div className="relative w-full h-full flex items-center justify-center pointer-events-none">
-          <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(245,215,160,0.18)_0%,transparent_70%)] blur-lg" />
+          <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.12)_0%,transparent_70%)] blur-lg" />
           <svg className="w-52 h-52 sm:w-60 sm:h-60 overflow-visible" viewBox="0 0 240 240" fill="none">
             <defs>
               <radialGradient id="planetBodyGrad" cx="38%" cy="32%" r="62%">
-                <stop offset="0%" stopColor="#fff8ed" stopOpacity="0.85" />
+                <stop offset="0%" stopColor="#BAE6FD" stopOpacity="0.85" />
                 <stop offset="30%" stopColor="#cfa45d" stopOpacity="0.6" />
                 <stop offset="75%" stopColor="#151b28" stopOpacity="0.95" />
                 <stop offset="100%" stopColor="#080c14" stopOpacity="1" />
               </radialGradient>
               <linearGradient id="ringLinearGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#f5d79e" stopOpacity="0.95" />
-                <stop offset="50%" stopColor="#d4af37" stopOpacity="0.35" />
-                <stop offset="100%" stopColor="#f5d79e" stopOpacity="0.85" />
+                <stop offset="0%" stopColor="#BAE6FD" stopOpacity="0.95" />
+                <stop offset="50%" stopColor="#0EA5E9" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="#BAE6FD" stopOpacity="0.85" />
               </linearGradient>
             </defs>
             {/* Rear Ring Section */}
@@ -711,7 +469,7 @@ function CelestialVisual({ type }: { type: AchievementItem["visualType"] }) {
               cy="120"
               r="44"
               fill="url(#planetBodyGrad)"
-              stroke="#f5d79e"
+              stroke="#BAE6FD"
               strokeWidth="0.9"
               strokeOpacity="0.5"
             />
@@ -724,7 +482,7 @@ function CelestialVisual({ type }: { type: AchievementItem["visualType"] }) {
               opacity="0.95"
             />
             {/* Orbital Satellite Node */}
-            <circle cx="182" cy="93" r="3" fill="#fff" filter="drop-shadow(0 0 5px #f5d79e)" />
+            <circle cx="182" cy="93" r="3" fill="#fff" filter="drop-shadow(0 0 5px #BAE6FD)" />
           </svg>
         </div>
       );
@@ -733,23 +491,23 @@ function CelestialVisual({ type }: { type: AchievementItem["visualType"] }) {
       // Orbital trajectory sphere with 4-point star beacon matching card 05 in reference
       return (
         <div className="relative w-full h-full flex items-center justify-center pointer-events-none">
-          <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(245,215,160,0.18)_0%,transparent_70%)] blur-lg" />
+          <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.12)_0%,transparent_70%)] blur-lg" />
           <svg className="w-52 h-52 sm:w-60 sm:h-60 overflow-visible" viewBox="0 0 240 240" fill="none">
             <defs>
               <radialGradient id="sphereCoreGrad" cx="42%" cy="38%" r="58%">
-                <stop offset="0%" stopColor="#fff8ed" stopOpacity="0.8" />
-                <stop offset="40%" stopColor="#d4af37" stopOpacity="0.35" />
+                <stop offset="0%" stopColor="#BAE6FD" stopOpacity="0.8" />
+                <stop offset="40%" stopColor="#0EA5E9" stopOpacity="0.35" />
                 <stop offset="100%" stopColor="#0b101c" stopOpacity="0.9" />
               </radialGradient>
             </defs>
             {/* Outer Boundary Ring */}
-            <circle cx="120" cy="120" r="54" stroke="#f5d79e" strokeWidth="1" strokeOpacity="0.3" />
+            <circle cx="120" cy="120" r="54" stroke="#BAE6FD" strokeWidth="1" strokeOpacity="0.3" />
             {/* Trajectory Ring 1 */}
-            <ellipse cx="120" cy="120" rx="54" ry="21" transform="rotate(15 120 120)" stroke="#f5d79e" strokeWidth="1.6" strokeOpacity="0.8" />
+            <ellipse cx="120" cy="120" rx="54" ry="21" transform="rotate(15 120 120)" stroke="#BAE6FD" strokeWidth="1.6" strokeOpacity="0.8" />
             {/* Trajectory Ring 2 */}
-            <ellipse cx="120" cy="120" rx="54" ry="21" transform="rotate(-35 120 120)" stroke="#e8c88c" strokeWidth="1.3" strokeOpacity="0.65" />
+            <ellipse cx="120" cy="120" rx="54" ry="21" transform="rotate(-35 120 120)" stroke="#38BDF8" strokeWidth="1.3" strokeOpacity="0.65" />
             {/* Core Sphere */}
-            <circle cx="120" cy="120" r="32" fill="url(#sphereCoreGrad)" stroke="#f5d79e" strokeWidth="0.8" strokeOpacity="0.45" />
+            <circle cx="120" cy="120" r="32" fill="url(#sphereCoreGrad)" stroke="#BAE6FD" strokeWidth="0.8" strokeOpacity="0.45" />
             {/* Radiant North-East Star Beacon */}
             <circle cx="158" cy="88" r="3.5" fill="#fff" />
             <line x1="158" y1="74" x2="158" y2="102" stroke="#fff" strokeWidth="1" opacity="0.85" />
@@ -762,12 +520,12 @@ function CelestialVisual({ type }: { type: AchievementItem["visualType"] }) {
       // Multi-tier planetary rings
       return (
         <div className="relative w-full h-full flex items-center justify-center pointer-events-none">
-          <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(245,215,160,0.15)_0%,transparent_70%)] blur-lg" />
+          <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.1)_0%,transparent_70%)] blur-lg" />
           <svg className="w-52 h-52 sm:w-60 sm:h-60 overflow-visible" viewBox="0 0 240 240" fill="none">
-            <ellipse cx="120" cy="120" rx="78" ry="26" stroke="#f5d79e" strokeWidth="2" strokeOpacity="0.85" />
-            <ellipse cx="120" cy="120" rx="62" ry="19" stroke="#e8c88c" strokeWidth="1.4" strokeOpacity="0.6" strokeDasharray="5 3" />
-            <ellipse cx="120" cy="120" rx="46" ry="13" stroke="#d4af37" strokeWidth="1.4" strokeOpacity="0.45" />
-            <circle cx="120" cy="120" r="16" fill="#fff8ed" fillOpacity="0.25" stroke="#f5d79e" strokeWidth="1" />
+            <ellipse cx="120" cy="120" rx="78" ry="26" stroke="#BAE6FD" strokeWidth="2" strokeOpacity="0.85" />
+            <ellipse cx="120" cy="120" rx="62" ry="19" stroke="#38BDF8" strokeWidth="1.4" strokeOpacity="0.6" strokeDasharray="5 3" />
+            <ellipse cx="120" cy="120" rx="46" ry="13" stroke="#0EA5E9" strokeWidth="1.4" strokeOpacity="0.45" />
+            <circle cx="120" cy="120" r="16" fill="#BAE6FD" fillOpacity="0.25" stroke="#BAE6FD" strokeWidth="1" />
             <circle cx="178" cy="112" r="2.5" fill="#fff" />
           </svg>
         </div>
@@ -777,23 +535,23 @@ function CelestialVisual({ type }: { type: AchievementItem["visualType"] }) {
       // Radiant Stellar Core with Gravitational Corona
       return (
         <div className="relative w-full h-full flex items-center justify-center pointer-events-none">
-          <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(245,215,160,0.22)_0%,transparent_70%)] blur-lg" />
+          <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.14)_0%,transparent_70%)] blur-lg" />
           <svg className="w-52 h-52 sm:w-60 sm:h-60 overflow-visible" viewBox="0 0 240 240" fill="none">
             <defs>
               <radialGradient id="pulsarGlowGrad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#fff8ed" stopOpacity="0.95" />
-                <stop offset="30%" stopColor="#f5d79e" stopOpacity="0.75" />
-                <stop offset="65%" stopColor="#d4af37" stopOpacity="0.25" />
+                <stop offset="0%" stopColor="#BAE6FD" stopOpacity="0.95" />
+                <stop offset="30%" stopColor="#BAE6FD" stopOpacity="0.75" />
+                <stop offset="65%" stopColor="#0EA5E9" stopOpacity="0.25" />
                 <stop offset="100%" stopColor="#020306" stopOpacity="0" />
               </radialGradient>
             </defs>
             <circle cx="120" cy="120" r="38" fill="url(#pulsarGlowGrad)" />
             <circle cx="120" cy="120" r="11" fill="#fff" />
             {/* Luminous Axis Beams */}
-            <line x1="120" y1="30" x2="120" y2="210" stroke="#f5d79e" strokeWidth="1.2" strokeOpacity="0.65" strokeDasharray="4 3" />
-            <line x1="30" y1="120" x2="210" y2="120" stroke="#f5d79e" strokeWidth="1.2" strokeOpacity="0.45" strokeDasharray="4 3" />
+            <line x1="120" y1="30" x2="120" y2="210" stroke="#BAE6FD" strokeWidth="1.2" strokeOpacity="0.65" strokeDasharray="4 3" />
+            <line x1="30" y1="120" x2="210" y2="120" stroke="#BAE6FD" strokeWidth="1.2" strokeOpacity="0.45" strokeDasharray="4 3" />
             {/* Diamond Corona */}
-            <polygon points="120,68 138,120 120,172 102,120" stroke="#f5d79e" strokeWidth="0.9" strokeOpacity="0.55" fill="none" />
+            <polygon points="120,68 138,120 120,172 102,120" stroke="#BAE6FD" strokeWidth="0.9" strokeOpacity="0.55" fill="none" />
           </svg>
         </div>
       );
@@ -802,21 +560,21 @@ function CelestialVisual({ type }: { type: AchievementItem["visualType"] }) {
       // Cosmic Constellation Lattice
       return (
         <div className="relative w-full h-full flex items-center justify-center pointer-events-none">
-          <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(245,215,160,0.15)_0%,transparent_70%)] blur-lg" />
+          <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.1)_0%,transparent_70%)] blur-lg" />
           <svg className="w-52 h-52 sm:w-60 sm:h-60 overflow-visible" viewBox="0 0 240 240" fill="none">
-            <line x1="72" y1="96" x2="120" y2="60" stroke="#f5d79e" strokeWidth="1.2" strokeOpacity="0.55" />
-            <line x1="120" y1="60" x2="168" y2="102" stroke="#f5d79e" strokeWidth="1.2" strokeOpacity="0.55" />
-            <line x1="168" y1="102" x2="150" y2="168" stroke="#f5d79e" strokeWidth="1.2" strokeOpacity="0.55" />
-            <line x1="150" y1="168" x2="84" y2="162" stroke="#f5d79e" strokeWidth="1.2" strokeOpacity="0.55" />
-            <line x1="84" y1="162" x2="72" y2="96" stroke="#f5d79e" strokeWidth="1.2" strokeOpacity="0.55" />
-            <line x1="72" y1="96" x2="150" y2="168" stroke="#f5d79e" strokeWidth="0.9" strokeOpacity="0.3" strokeDasharray="3 3" />
-            <line x1="120" y1="60" x2="84" y2="162" stroke="#f5d79e" strokeWidth="0.9" strokeOpacity="0.3" strokeDasharray="3 3" />
+            <line x1="72" y1="96" x2="120" y2="60" stroke="#BAE6FD" strokeWidth="1.2" strokeOpacity="0.55" />
+            <line x1="120" y1="60" x2="168" y2="102" stroke="#BAE6FD" strokeWidth="1.2" strokeOpacity="0.55" />
+            <line x1="168" y1="102" x2="150" y2="168" stroke="#BAE6FD" strokeWidth="1.2" strokeOpacity="0.55" />
+            <line x1="150" y1="168" x2="84" y2="162" stroke="#BAE6FD" strokeWidth="1.2" strokeOpacity="0.55" />
+            <line x1="84" y1="162" x2="72" y2="96" stroke="#BAE6FD" strokeWidth="1.2" strokeOpacity="0.55" />
+            <line x1="72" y1="96" x2="150" y2="168" stroke="#BAE6FD" strokeWidth="0.9" strokeOpacity="0.3" strokeDasharray="3 3" />
+            <line x1="120" y1="60" x2="84" y2="162" stroke="#BAE6FD" strokeWidth="0.9" strokeOpacity="0.3" strokeDasharray="3 3" />
 
             {/* Glowing Nodes */}
             <circle cx="72" cy="96" r="3.2" fill="#fff" />
-            <circle cx="120" cy="60" r="3.8" fill="#f5d79e" />
+            <circle cx="120" cy="60" r="3.8" fill="#BAE6FD" />
             <circle cx="168" cy="102" r="3.2" fill="#fff" />
-            <circle cx="150" cy="168" r="3.5" fill="#f5d79e" />
+            <circle cx="150" cy="168" r="3.5" fill="#BAE6FD" />
             <circle cx="84" cy="162" r="3" fill="#fff" />
           </svg>
         </div>
