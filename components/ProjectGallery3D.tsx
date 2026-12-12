@@ -185,17 +185,21 @@ export default function ProjectGallery3D() {
 
       const card = new THREE.Mesh(geometry, material);
 
-      // Vertical helix arrangement
-      const angle = index * 0.95;
+    // 3D orbital helix arrangement
+      const angle = index * 1.15;
+      const radius = 3.6;
+
       card.position.set(
-        Math.sin(angle) * 2.1,
-        12.6 - index * 4.2,
-        Math.cos(angle) * 1.1
+        Math.sin(angle) * radius,
+        12 - index * 4,
+        Math.cos(angle) * radius
       );
 
-      card.rotation.y = Math.sin(angle) * 0.18;
-      card.rotation.z = Math.cos(angle) * 0.025;
-      card.rotation.y = Math.sin(angle) * 0.16;
+      // Keep the readable front facing the camera
+      card.rotation.y = 0;
+
+      // Give each portal a subtle individual tilt
+      card.rotation.z = Math.sin(angle) * 0.06;
 
       card.userData.projectIndex = index;
 
@@ -208,7 +212,7 @@ export default function ProjectGallery3D() {
       0.008,
       0.008,
       12,
-      16
+      30
     );
 
     const axisMaterial = new THREE.MeshBasicMaterial({
@@ -275,14 +279,31 @@ export default function ProjectGallery3D() {
         const animate = () => {
       animationFrame = requestAnimationFrame(animate);
 
-      const targetY = 12.6 - scrollProgress * 25.2;
+    const orbitAngle =
+        scrollProgress * (PROJECTS.length - 1) * 1.15;
+
+      const targetX = Math.sin(orbitAngle) * 3.6;
+      const targetY = 12 - scrollProgress * 24;
+      const targetZ = Math.cos(orbitAngle) * 3.6 + 9;
 
       if (selectedRef.current === null) {
         camera.position.x = THREE.MathUtils.lerp(
-          camera.position.x,
-          0,
-          0.045
-        );
+            camera.position.x,
+            targetX,
+            0.045
+          );
+
+          camera.position.y = THREE.MathUtils.lerp(
+            camera.position.y,
+            targetY,
+            0.045
+          );
+
+          camera.position.z = THREE.MathUtils.lerp(
+            camera.position.z,
+            targetZ,
+            0.045
+          );
 
         camera.position.y = THREE.MathUtils.lerp(
           camera.position.y,
@@ -318,9 +339,9 @@ export default function ProjectGallery3D() {
         );
       }
 
-      camera.lookAt(
+        camera.lookAt(
         selectedRef.current === null
-          ? new THREE.Vector3(0, camera.position.y, 0)
+          ? new THREE.Vector3(targetX, targetY, 0)
           : cards[selectedRef.current].position
       );
 
